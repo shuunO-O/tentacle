@@ -398,6 +398,7 @@ class PluginManager:
         source_tag = f"plugin:{manifest.id}"
         plugin_channels: list[tuple[str, Any, Any]] = []
         plugin_routers: list[Any] = []
+        plugin_ws_routers: list[Any] = []
         plugin_adapters: list[Any] = []
         plugin_tasks: list[Any] = []
 
@@ -421,6 +422,13 @@ class PluginManager:
 
         def _register_router(router) -> None:
             plugin_routers.append(router)
+            for r in getattr(router, "routes", ()):
+                path = getattr(r, "path", "")
+                if path:
+                    state.routes.append(f"/api/plugins/ext/{manifest.id}{path}")
+
+        def _register_ws_router(router) -> None:
+            plugin_ws_routers.append(router)
             for r in getattr(router, "routes", ()):
                 path = getattr(r, "path", "")
                 if path:
@@ -453,6 +461,7 @@ class PluginManager:
             on_hook_recorded=state.hooks.append,
             on_channel_registered=_register_channel,
             on_router_registered=_register_router,
+            on_ws_router_registered=_register_ws_router,
             on_http_chat_adapter_registered=_register_http_chat_adapter,
             on_task_created=_track_task,
             on_task_failed=_on_task_failed,
@@ -496,6 +505,7 @@ class PluginManager:
                 "ui_spec": manifest.ui if ui_dir is not None else None,
                 "channels": plugin_channels,
                 "routers": plugin_routers,
+                "ws_routers": plugin_ws_routers,
                 "http_chat_adapters": plugin_adapters,
                 "tasks": plugin_tasks,
             }
@@ -684,6 +694,14 @@ class PluginManager:
         routers: list[tuple[str, Any]] = []
         for plugin_id, rt in self._active_runtimes.items():
             for router in rt.get("routers") or ():
+                routers.append((plugin_id, router))
+        return routers
+
+    def get_extension_ws_routers(self) -> list[tuple[str, Any]]:
+        """返回已激活插件注册的 `(plugin_id, APIRouter)` WebSocket 路由列表。"""
+        routers: list[tuple[str, Any]] = []
+        for plugin_id, rt in self._active_runtimes.items():
+            for router in rt.get("ws_routers") or ():
                 routers.append((plugin_id, router))
         return routers
 

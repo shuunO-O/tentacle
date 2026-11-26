@@ -44,6 +44,7 @@ class PluginContext:
         on_hook_recorded: Callable[[str], None] | None = None,
         on_channel_registered: Callable[[str, Callable, Callable | None], None] | None = None,
         on_router_registered: Callable[[Any], None] | None = None,
+        on_ws_router_registered: Callable[[Any], None] | None = None,
         on_http_chat_adapter_registered: Callable[[Any], None] | None = None,
         on_task_created: Callable[[asyncio.Task], None] | None = None,
         on_task_failed: Callable[[Exception], None] | None = None,
@@ -64,6 +65,7 @@ class PluginContext:
         self._on_hook_recorded = on_hook_recorded
         self._on_channel_registered = on_channel_registered
         self._on_router_registered = on_router_registered
+        self._on_ws_router_registered = on_ws_router_registered
         self._on_http_chat_adapter_registered = on_http_chat_adapter_registered
         self._on_task_created = on_task_created
         self._on_task_failed = on_task_failed
@@ -311,6 +313,23 @@ class PluginContext:
         if self._on_router_registered is None:
             raise RuntimeError("Web 路由注册器未绑定")
         self._on_router_registered(router)
+
+    def register_ws_router(self, router: Any) -> None:
+        """挂载受 DeviceAccessGate 与设备门禁保护的插件 WebSocket 子路由（仅允许 WebSocket 端点）。"""
+        self.require("web:routes")
+        from fastapi import APIRouter
+        from starlette.routing import WebSocketRoute
+
+        if not isinstance(router, APIRouter):
+            raise ValueError("router 必须为 fastapi.APIRouter 实例")
+        if not router.routes:
+            raise ValueError("WebSocket 子路由不能为空")
+        for route in router.routes:
+            if not isinstance(route, WebSocketRoute):
+                raise ValueError("register_ws_router 仅允许挂载 WebSocket 路由，HTTP 接口请使用 register_router")
+        if self._on_ws_router_registered is None:
+            raise RuntimeError("WebSocket 路由注册器未绑定")
+        self._on_ws_router_registered(router)
 
     def register_http_chat_adapter(self, adapter: Any) -> None:
         """注册 HTTP /api/chat/send 多端回合适配器（需同时声明 web:routes 与 hooks:mutate）。"""

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request, Response, WebSocket, WebSocketException
 
 from memory.concept_dedup import ConceptDedupManager
 from web.settings import DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE, WebSettings
@@ -86,6 +86,15 @@ class AppContext:
             await self.authenticate(request)
 
         return Depends(_check)
+
+    def ws_device_dependency(self):
+        """插件硬件 WebSocket 入口设备门禁依赖（不要求 12 小时内存 Web 密码令牌）。"""
+        async def _check_ws(websocket: WebSocket) -> None:
+            if not self.device_ok(websocket):
+                logger.warning(f"[auth] 拒绝 WS {websocket.url.path}: 设备未绑定")
+                raise WebSocketException(code=4401, reason="设备未绑定")
+
+        return Depends(_check_ws)
 
     def dedup_manager(self) -> Any:
         existing = getattr(self.app.state, "concept_dedup", None) if self.app is not None else self.concept_dedup

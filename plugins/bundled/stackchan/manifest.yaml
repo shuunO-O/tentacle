@@ -1,0 +1,45 @@
+id: stackchan
+name: StackChan 桌面机器人
+version: "1.0.0"
+description: 接入 M5Stack StackChan（ESP32-S3）实体桌面终端：云端 WSS 长期在线、舵机/表情/屏幕短文字/可编程 LED 脚本控制、触摸与环境传感事件上报。
+author: tentacle
+entrypoint: plugin.py:setup
+permissions:
+  - tools:register
+  - hooks:observe
+  - fs:plugin_data
+  - web:routes
+  - web:ui
+ui:
+  dir: ui
+  entry: index.html
+  title: StackChan 控制台
+  description: 管理设备绑定密钥、在线状态、实时传感事件、LED 灯效脚本与手动遥控测试
+  placement: sidebar
+config_schema:
+  command_timeout_seconds:
+    type: number
+    label: 指令回执超时（秒）
+    default: 5
+    minimum: 1
+    maximum: 30
+    help: 下发舵机、表情、灯效或文字指令后等待设备 WebSocket 回执的最长时间。
+  sync_thinking_state:
+    type: boolean
+    label: 对话思考态自动联动
+    default: true
+    help: 开启后，在 Tentacle 开始/结束一轮推理时自动通知机器人切换思考/空闲提示状态。
+  max_event_history:
+    type: integer
+    label: 事件历史保留条数
+    default: 200
+    minimum: 20
+    maximum: 2000
+    help: 本地 SQLite 保留的最近触摸与传感器上报记录上限。
+  heartbeat_timeout_seconds:
+    type: integer
+    label: 心跳超时判定（秒）
+    default: 75
+    minimum: 20
+    maximum: 300
+    help: 超过该时间未收到设备任何消息或心跳时主动判定掉线并回收连接。

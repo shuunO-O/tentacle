@@ -89,7 +89,14 @@ def attach_plugins(app, authenticated):
         "status": "disabled",
         "channels": [],
     })
-    env_values = {name: False for name in ["WEATHER_API_KEY", *browser_envs, *harmony_envs, *proton_envs, *qqbot_envs]}
+    stackchan_item, stackchan_envs = _make_bundled_item("stackchan", tools=[])
+    stackchan_item.update({
+        "enabled": False,
+        "saved_enabled": False,
+        "status": "disabled",
+        "routes": [],
+    })
+    env_values = {name: False for name in ["WEATHER_API_KEY", *browser_envs, *harmony_envs, *proton_envs, *qqbot_envs, *stackchan_envs]}
 
     state = {
         "revision": "preview-plugins-rev-1",
@@ -155,6 +162,7 @@ def attach_plugins(app, authenticated):
             harmony_item,
             proton_item,
             qqbot_item,
+            stackchan_item,
             {
                 "id": "weather-brief",
                 "kind": "local",

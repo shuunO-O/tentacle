@@ -1,0 +1,2266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>StackChan 控制台</title>
+  <style>
+    /* Zero-specificity fallbacks matching Tentacle tokens.css so host-injected theme always wins */
+    :where(:root, [data-theme="dark"]) {
+      color-scheme: dark;
+      --t-bg: #1d1813;
+      --t-bg-sidebar: #16120e;
+      --t-bg-surface: #231d17;
+      --t-bg-elevated: #2b241c;
+      --t-bg-input: #272018;
+      --t-bg-hover: #332b21;
+      --t-bg-active: #3b3126;
+      --t-border: #3d342a;
+      --t-border-soft: #312a21;
+      --t-border-strong: #534638;
+      --t-fg: #ece5da;
+      --t-fg-dim: #ada291;
+      --t-fg-faint: #847b6c;
+      --t-accent: #d97757;
+      --t-accent-hover: #e58e6e;
+      --t-accent-fg: #fff9f5;
+      --t-accent-soft: rgba(217, 119, 87, 0.16);
+      --t-accent-ring: rgba(217, 119, 87, 0.34);
+      --t-code-bg: #16120e;
+      --t-ok: #7fa66a;
+      --t-ok-soft: rgba(127, 166, 106, 0.16);
+      --t-warn: #d4a359;
+      --t-warn-soft: rgba(212, 163, 89, 0.16);
+      --t-danger: #cf6a5f;
+      --t-danger-soft: rgba(207, 106, 95, 0.16);
+      --t-info: #6d9bc3;
+      --t-info-soft: rgba(109, 155, 195, 0.16);
+      --t-graph-bg: #191410;
+      --t-graph-grid: rgba(236, 229, 218, 0.055);
+      --t-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --t-font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Consolas, monospace;
+    }
+
+    :where([data-theme="light"]) {
+      color-scheme: light;
+      --t-bg: #faf7f2;
+      --t-bg-sidebar: #f1ebe1;
+      --t-bg-surface: #ffffff;
+      --t-bg-elevated: #f5efe6;
+      --t-bg-input: #ffffff;
+      --t-bg-hover: #eae2d5;
+      --t-bg-active: #e2d7c7;
+      --t-border: #dfd6c7;
+      --t-border-soft: #eae3d7;
+      --t-border-strong: #c8bba8;
+      --t-fg: #241f1a;
+      --t-fg-dim: #665d52;
+      --t-fg-faint: #8c8274;
+      --t-accent: #c85c3a;
+      --t-accent-hover: #b44c2b;
+      --t-accent-fg: #ffffff;
+      --t-accent-soft: rgba(200, 92, 58, 0.12);
+      --t-accent-ring: rgba(200, 92, 58, 0.28);
+      --t-code-bg: #f4eee4;
+      --t-ok: #4d7c3f;
+      --t-ok-soft: rgba(77, 124, 63, 0.12);
+      --t-warn: #b07b26;
+      --t-warn-soft: rgba(176, 123, 38, 0.12);
+      --t-danger: #c0483d;
+      --t-danger-soft: rgba(192, 72, 61, 0.12);
+      --t-info: #3a709d;
+      --t-info-soft: rgba(58, 112, 157, 0.12);
+      --t-graph-bg: #f3ede2;
+      --t-graph-grid: rgba(36, 31, 26, 0.055);
+    }
+
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: rgba(138, 128, 114, 0.38) transparent; }
+    *::-webkit-scrollbar { width: 7px; height: 7px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: rgba(138, 128, 114, 0.38); border-radius: 999px; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--t-bg);
+      color: var(--t-fg);
+      font-family: var(--t-font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(340px, 1.08fr) minmax(340px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--t-bg-surface);
+      border: 1px solid var(--t-border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--t-border-soft);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .badge.ok { background: var(--t-ok-soft); color: var(--t-ok); }
+    .badge.warn { background: var(--t-warn-soft); color: var(--t-warn); }
+    .badge.accent { background: var(--t-accent-soft); color: var(--t-accent); }
+    .badge.muted { background: var(--t-bg-elevated); color: var(--t-fg-dim); border-color: var(--t-border-soft); }
+    .badge.danger { background: var(--t-danger-soft); color: var(--t-danger); }
+
+    /* Buttons matching Tentacle Button.tsx */
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 8px;
+      padding: 6px 11px;
+      border: 1px solid var(--t-border);
+      background: var(--t-bg-elevated);
+      color: var(--t-fg);
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--t-bg-hover); border-color: var(--t-border-strong); }
+    button:active { transform: translateY(0.5px); }
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--t-accent);
+      outline-offset: 1px;
+    }
+    button.primary {
+      background: var(--t-accent);
+      border-color: transparent;
+      color: var(--t-accent-fg);
+    }
+    button.primary:hover { background: var(--t-accent-hover); border-color: transparent; }
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--t-fg-dim);
+      padding: 4px 8px;
+    }
+    button.ghost:hover { background: var(--t-bg-hover); color: var(--t-fg); }
+    button.danger {
+      background: var(--t-danger-soft);
+      border-color: rgba(207, 106, 95, 0.35);
+      color: var(--t-danger);
+    }
+    button.danger:hover { background: var(--t-danger); color: #fff; border-color: var(--t-danger); }
+    button.sm { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+    button.active {
+      background: var(--t-accent-soft);
+      border-color: var(--t-accent);
+      color: var(--t-accent);
+    }
+
+    /* Inputs & custom warm sliders */
+    input[type="text"], input:not([type]), textarea {
+      width: 100%;
+      background: var(--t-bg-input);
+      color: var(--t-fg);
+      border: 1px solid var(--t-border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      transition: border-color 0.14s ease;
+    }
+    input:hover, textarea:hover { border-color: var(--t-border-strong); }
+    textarea { font-family: var(--t-font-mono); line-height: 1.5; resize: vertical; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 20px;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--t-accent) 0%,
+        var(--t-accent) var(--fill, 50%),
+        var(--t-border) var(--fill, 50%),
+        var(--t-border) 100%
+      );
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: var(--t-accent);
+      border: 2px solid var(--t-bg-surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: var(--t-accent-hover);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--t-border);
+    }
+    input[type="range"]::-moz-range-progress {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--t-accent);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--t-accent);
+      border: 2px solid var(--t-bg-surface);
+    }
+
+    /* ── LEFT COLUMN: 3D VIEWPORT STAGE ────────────────────────── */
+    .stage-wrap {
+      position: relative;
+      height: 360px;
+      background-color: var(--t-graph-bg);
+      background-image:
+        radial-gradient(ellipse 68% 54% at 50% 48%, rgba(217, 119, 87, 0.11), transparent 72%),
+        linear-gradient(var(--t-graph-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--t-graph-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 26px 26px, 26px 26px;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage-wrap:active { cursor: grabbing; }
+
+    .stage-toolbar {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .stage-toolbar > * { pointer-events: auto; }
+    .cam-pills {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(22, 18, 14, 0.62);
+      border: 1px solid var(--t-border-soft);
+      backdrop-filter: blur(8px);
+    }
+    [data-theme="light"] .cam-pills { background: rgba(255, 255, 255, 0.78); }
+    .cam-pills button {
+      border: none;
+      background: transparent;
+      color: var(--t-fg-dim);
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 7px;
+    }
+    .cam-pills button:hover { color: var(--t-fg); background: var(--t-bg-hover); }
+    .cam-pills button.active { background: var(--t-accent-soft); color: var(--t-accent); }
+
+    .stage-caption {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--t-fg-faint);
+      font-family: var(--t-font-mono);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .stage-caption .chip {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(22, 18, 14, 0.56);
+      border: 1px solid var(--t-border-soft);
+    }
+    [data-theme="light"] .stage-caption .chip { background: rgba(255, 255, 255, 0.78); }
+
+    /* ── PURE CSS 3D STACKCHAN K151 MODEL ──────────────────────── */
+    .scene {
+      width: 260px;
+      height: 260px;
+      perspective: 880px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateY(10px);
+    }
+    .camera-rig {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    /* Floor shadow & dynamic LED floor ambient glow */
+    .desk-shadow {
+      position: absolute;
+      width: 184px;
+      height: 184px;
+      left: -92px;
+      top: -92px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.16) 46%, transparent 72%);
+      transform: translateY(82px) rotateX(90deg);
+      pointer-events: none;
+    }
+    .desk-glow {
+      position: absolute;
+      width: 250px;
+      height: 250px;
+      left: -125px;
+      top: -125px;
+      border-radius: 50%;
+      transform: translateY(81px) rotateX(90deg);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+      filter: blur(18px);
+    }
+
+    /* Weighted dark charcoal base (fixed on desk) */
+    .sc-base {
+      position: absolute;
+      transform-style: preserve-3d;
+      transform: translateY(74px);
+    }
+    .box {
+      position: absolute;
+      transform-style: preserve-3d;
+    }
+    .box > .f {
+      position: absolute;
+      backface-visibility: hidden;
+    }
+
+    /* Base cuboid: 116w x 26h x 104d (top at Y = +61) */
+    .base-body > .f.front  { width: 116px; height: 26px; left: -58px; top: -13px; transform: translateZ(52px);  background: linear-gradient(180deg, #322e2b, #23201d); border: 1px solid rgba(255,255,255,0.06); }
+    .base-body > .f.back   { width: 116px; height: 26px; left: -58px; top: -13px; transform: rotateY(180deg) translateZ(52px); background: linear-gradient(180deg, #272320, #1b1815); }
+    .base-body > .f.left   { width: 104px; height: 26px; left: -52px; top: -13px; transform: rotateY(-90deg) translateZ(58px); background: linear-gradient(180deg, #2b2724, #1e1b18); }
+    .base-body > .f.right  { width: 104px; height: 26px; left: -52px; top: -13px; transform: rotateY(90deg) translateZ(58px);  background: linear-gradient(180deg, #25221f, #191614); }
+    .base-body > .f.top    { width: 116px; height: 104px; left: -58px; top: -52px; transform: rotateX(90deg) translateZ(13px); background: radial-gradient(circle at 50% 45%, #3d3834, #282421); }
+    .base-body > .f.bottom { width: 116px; height: 104px; left: -58px; top: -52px; transform: rotateX(-90deg) translateZ(13px); background: #141210; }
+
+    /* Front base notch detail (signature K151 look) */
+    .base-notch {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 24px;
+      height: 15px;
+      transform: translateX(-50%);
+      background: #141210;
+      border-radius: 5px 5px 0 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Pan turntable rests flush on top of base (Y = +61) */
+    .sc-pan {
+      position: absolute;
+      transform-style: preserve-3d;
+      transform: translateY(61px);
+      will-change: transform;
+    }
+
+    /* Forward-seated neck pedestal: 54w x 44h x 22d (Y = -44..0, Z = -1..+21) — mathematically clear of head at all 5°..85° */
+    .neck-body {
+      transform: translate3d(0, -22px, 10px);
+    }
+    .neck-body > .f.front  { width: 54px; height: 44px; left: -27px; top: -22px; transform: translateZ(11px);  background: linear-gradient(180deg, #c6c0b5, #aca599); }
+    .neck-body > .f.back   { width: 54px; height: 44px; left: -27px; top: -22px; transform: rotateY(180deg) translateZ(11px); background: #9c9589; }
+    .neck-body > .f.left   { width: 22px; height: 44px; left: -11px; top: -22px; transform: rotateY(-90deg) translateZ(27px); background: #b4ada2; }
+    .neck-body > .f.right  { width: 22px; height: 44px; left: -11px; top: -22px; transform: rotateY(90deg) translateZ(27px);  background: #a39c91; }
+    .neck-body > .f.top    { width: 54px; height: 22px; left: -27px; top: -11px; transform: rotateX(90deg) translateZ(22px); background: #ccc6bc; }
+    .neck-body > .f.bottom { width: 54px; height: 22px; left: -27px; top: -11px; transform: rotateX(-90deg) translateZ(22px); background: #7f796f; }
+
+    /* Servo gimbal hinge drum at pivot center (Y = -48, Z = 0): bridges neck and head cleanly */
+    .hinge-body {
+      transform: translate3d(0, -48px, 0);
+    }
+    .hinge-body > .f.front  { width: 62px; height: 18px; left: -31px; top: -9px; transform: translateZ(9px);  background: linear-gradient(180deg, #4b453e, #2f2b27); }
+    .hinge-body > .f.back   { width: 62px; height: 18px; left: -31px; top: -9px; transform: rotateY(180deg) translateZ(9px); background: #292521; }
+    .hinge-body > .f.left   { width: 18px; height: 18px; left: -9px;  top: -9px; transform: rotateY(-90deg) translateZ(31px); background: radial-gradient(circle, #5e574e 35%, #2f2b27 100%); border-radius: 50%; }
+    .hinge-body > .f.right  { width: 18px; height: 18px; left: -9px;  top: -9px; transform: rotateY(90deg) translateZ(31px);  background: radial-gradient(circle, #544d45 35%, #282420 100%); border-radius: 50%; }
+    .hinge-body > .f.top    { width: 62px; height: 18px; left: -31px; top: -9px; transform: rotateX(90deg) translateZ(9px); background: #4a443d; }
+    .hinge-body > .f.bottom { width: 62px; height: 18px; left: -31px; top: -9px; transform: rotateX(-90deg) translateZ(9px); background: #221f1c; }
+
+    /* Tilt pivot centered on hinge axle (Y = -48, Z = 0) */
+    .sc-tilt {
+      position: absolute;
+      transform-style: preserve-3d;
+      transform: translate3d(0, -48px, 0);
+      will-change: transform;
+    }
+
+    /* StackChan head cube: 136w x 124h x 88d, bottom tangent to hinge drum (y = -10) -> zero clip 5°..85° */
+    .head-body {
+      transform: translate3d(0, -72px, 0);
+    }
+    .head-body > .f {
+      border-radius: 0;
+    }
+    .head-body > .f.front {
+      width: 136px; height: 124px; left: -68px; top: -62px;
+      transform: translateZ(44px);
+      background: linear-gradient(160deg, #ded9d0 0%, #ccc6bc 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.12);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+    .head-body > .f.back {
+      width: 136px; height: 124px; left: -68px; top: -62px;
+      transform: rotateY(180deg) translateZ(44px);
+      background: linear-gradient(180deg, #c6c0b5, #b4ada1);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .back-label {
+      font-family: var(--t-font-mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      color: #6b645a;
+      font-weight: 600;
+    }
+    .usb-port {
+      width: 24px;
+      height: 8px;
+      border-radius: 4px;
+      background: #2b2723;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+      margin-top: 22px;
+    }
+    .head-body > .f.left {
+      width: 88px; height: 124px; left: -44px; top: -62px;
+      transform: rotateY(-90deg) translateZ(68px);
+      background: linear-gradient(180deg, #d3cdc2, #beb7ab);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 9px;
+    }
+    .head-body > .f.right {
+      width: 88px; height: 124px; left: -44px; top: -62px;
+      transform: rotateY(90deg) translateZ(68px);
+      background: linear-gradient(180deg, #cbc4b9, #b5aea2);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 9px;
+    }
+    .head-body > .f.top {
+      width: 136px; height: 88px; left: -68px; top: -44px;
+      transform: rotateX(90deg) translateZ(62px);
+      background: linear-gradient(180deg, #eae5dc, #dad4ca);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .head-body > .f.top:hover .touch-zone {
+      background: rgba(217, 119, 87, 0.26);
+      border-color: rgba(217, 119, 87, 0.55);
+    }
+    .touch-zone {
+      width: 68px;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(120, 112, 102, 0.14);
+      border: 1px solid rgba(120, 112, 102, 0.24);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .head-body > .f.bottom {
+      width: 136px; height: 88px; left: -68px; top: -44px;
+      transform: rotateX(-90deg) translateZ(62px);
+      background: #9f988c;
+    }
+
+    /* CoreS3 glossy black glass front bezel */
+    .cores3-glass {
+      position: relative;
+      flex: 1;
+      background: #0d0c0b;
+      border-radius: 7px;
+      padding: 7px 7px 18px 7px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .cores3-glass::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(132deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 34%, transparent 52%);
+      pointer-events: none;
+    }
+    canvas#face-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 3px;
+      background: #070606;
+    }
+    .cam-ring {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #1e293b 25%, #050505 62%);
+      border: 1.5px solid #d97757;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+    }
+    .sensor-dot {
+      position: absolute;
+      bottom: 7px;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #2f2c29;
+    }
+    .sensor-dot.l { left: 26px; }
+    .sensor-dot.r { right: 26px; }
+
+    /* Side LED rails (6 LEDs left, 6 LEDs right) + grille */
+    .led-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      background: rgba(34, 30, 26, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .led-dot {
+      width: 8px;
+      height: 10px;
+      border-radius: 4px;
+      background: #2b2723;
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.5);
+      transition: background-color 0.05s linear, box-shadow 0.05s linear;
+    }
+    .side-brand {
+      writing-mode: vertical-rl;
+      font-family: var(--t-font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #6b6359;
+      opacity: 0.8;
+    }
+    .side-vents {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .side-vents span {
+      display: block;
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(45, 40, 35, 0.35);
+    }
+
+    /* Telemetry compact strip below 3D stage */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--t-border-soft);
+    }
+    .metric {
+      padding: 10px 14px;
+      border-right: 1px solid var(--t-border-soft);
+      border-bottom: 1px solid var(--t-border-soft);
+    }
+    .metric:nth-child(3n) { border-right: none; }
+    .metric:nth-last-child(-n+3) { border-bottom: none; }
+    .metric .k { font-size: 11px; color: var(--t-fg-faint); }
+    .metric .v {
+      margin-top: 3px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--t-font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--t-fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ── RIGHT COLUMN: TABBED STUDIO ───────────────────────────── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--t-border-soft);
+      background: var(--t-bg-sidebar);
+    }
+    .tab-btn {
+      flex: 1;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--t-fg-dim);
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .tab-btn:hover { background: var(--t-bg-hover); color: var(--t-fg); border-color: transparent; }
+    .tab-btn.active {
+      background: var(--t-bg-surface);
+      color: var(--t-fg);
+      border-color: var(--t-border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+    }
+
+    .tab-body {
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tab-body.active { display: flex; }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .section + .section {
+      padding-top: 14px;
+      border-top: 1px solid var(--t-border-soft);
+    }
+    .sec-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--t-fg-dim);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 48px;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .slider-row .lbl { color: var(--t-fg-dim); font-family: var(--t-font-mono); font-size: 11px; }
+    .slider-row .val {
+      text-align: right;
+      font-family: var(--t-font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--t-fg);
+    }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    /* Interactive 2D Gaze Pad */
+    .gaze-wrap {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .gaze-pad {
+      position: relative;
+      width: 96px;
+      height: 74px;
+      border-radius: 10px;
+      background: var(--t-bg-input);
+      border: 1px solid var(--t-border);
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .gaze-pad::before, .gaze-pad::after {
+      content: "";
+      position: absolute;
+      background: var(--t-border-soft);
+      pointer-events: none;
+    }
+    .gaze-pad::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
+    .gaze-pad::after { top: 50%; left: 8px; right: 8px; height: 1px; }
+    .gaze-dot {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--t-accent);
+      border: 2px solid var(--t-bg-surface);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      box-shadow: 0 0 0 3px var(--t-accent-soft);
+    }
+
+    /* Live 12-LED strip preview bar */
+    .led-preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--t-code-bg);
+      border: 1px solid var(--t-border-soft);
+    }
+    .led-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .led-group .tag {
+      font-family: var(--t-font-mono);
+      font-size: 10px;
+      color: var(--t-fg-faint);
+      margin-right: 2px;
+    }
+    .led-pip {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: var(--t-bg-elevated);
+      border: 1px solid var(--t-border);
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--t-bg-elevated);
+      border: 1px solid var(--t-border-soft);
+      font-size: 12px;
+    }
+    .item-main { min-width: 0; }
+    .item-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--t-fg);
+    }
+    .item-meta {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--t-fg-faint);
+      font-family: var(--t-font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--t-fg-dim); }
+
+    .secret-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--t-accent);
+      background: var(--t-code-bg);
+      font-family: var(--t-font-mono);
+      font-size: 11px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--t-fg);
+      display: none;
+    }
+
+    .event-log {
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--t-code-bg);
+      border: 1px solid var(--t-border-soft);
+      font-family: var(--t-font-mono);
+      font-size: 11px;
+      line-height: 1.65;
+      color: var(--t-fg-dim);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hint-line {
+      font-size: 11px;
+      color: var(--t-fg-faint);
+      line-height: 1.5;
+    }
+    .hint-line code {
+      font-family: var(--t-font-mono);
+      background: var(--t-code-bg);
+      border: 1px solid var(--t-border-soft);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--t-fg-dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT: LIVE 3D STACKCHAN VIEWPORT + TELEMETRY -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="title-group">
+          <h1>StackChan 实时 3D 视图</h1>
+          <span class="badge muted" id="online-badge"><span class="dot"></span><span id="online-text">离线 · 3D 预演</span></span>
+        </div>
+        <div class="btn-row">
+          <button class="sm ghost" id="btn-refresh">同步状态</button>
+        </div>
+      </div>
+
+      <div class="stage-wrap" id="stage-wrap" title="拖拽可 360° 旋转视角，双击复位；点头顶可摸摸头">
+        <div class="stage-toolbar">
+          <div class="cam-pills" id="cam-pills">
+            <button class="active" data-cam="hero">3/4 视角</button>
+            <button data-cam="front">正面</button>
+            <button data-cam="left">左侧灯</button>
+            <button data-cam="right">右侧灯</button>
+            <button data-cam="top">俯视</button>
+          </div>
+          <span class="badge accent" id="sim-mode-badge" style="display:none;">思考中</span>
+        </div>
+
+        <div class="scene">
+          <div class="camera-rig" id="camera-rig">
+            <div class="desk-shadow" id="desk-shadow"></div>
+            <div class="desk-glow" id="desk-glow"></div>
+
+            <!-- Fixed weighted base -->
+            <div class="sc-base">
+              <div class="box base-body">
+                <div class="f front"><div class="base-notch"></div></div>
+                <div class="f back"></div>
+                <div class="f left"></div>
+                <div class="f right"></div>
+                <div class="f top"></div>
+                <div class="f bottom"></div>
+              </div>
+            </div>
+
+            <!-- Rotating Pan Turntable -->
+            <div class="sc-pan" id="sc-pan">
+              <div class="box neck-body">
+                <div class="f front"></div>
+                <div class="f back"></div>
+                <div class="f left"></div>
+                <div class="f right"></div>
+                <div class="f top"></div>
+                <div class="f bottom"></div>
+              </div>
+              <div class="box hinge-body">
+                <div class="f front"></div>
+                <div class="f back"></div>
+                <div class="f left"></div>
+                <div class="f right"></div>
+                <div class="f top"></div>
+                <div class="f bottom"></div>
+              </div>
+
+              <!-- Tilting Head Pivot -->
+              <div class="sc-tilt" id="sc-tilt">
+                <div class="box head-body">
+                  <div class="f front">
+                    <div class="cores3-glass">
+                      <canvas id="face-canvas" width="320" height="240"></canvas>
+                      <div class="cam-ring"></div>
+                      <div class="sensor-dot l"></div>
+                      <div class="sensor-dot r"></div>
+                    </div>
+                  </div>
+                  <div class="f back">
+                    <div class="back-label">M5 STACKCHAN</div>
+                    <div class="back-label" style="opacity:0.6;">TENTACLE · ESP32-S3</div>
+                    <div class="usb-port"></div>
+                  </div>
+                  <div class="f left">
+                    <div class="led-rail" id="led-rail-left"></div>
+                    <div class="side-vents"><span></span><span></span><span></span><span></span></div>
+                    <div class="side-brand">STACKCHAN</div>
+                  </div>
+                  <div class="f right">
+                    <div class="side-brand">M5STACK</div>
+                    <div class="side-vents"><span></span><span></span><span></span><span></span></div>
+                    <div class="led-rail" id="led-rail-right"></div>
+                  </div>
+                  <div class="f top" id="head-top-touch" title="点击摸摸头">
+                    <div class="touch-zone"></div>
+                    <div class="touch-zone"></div>
+                    <div class="touch-zone"></div>
+                  </div>
+                  <div class="f bottom"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-caption">
+          <span class="chip" id="pose-readout">Pan 0.0° · Tilt 0.0° · neutral</span>
+          <span class="chip">拖拽环视 · 点头顶互动</span>
+        </div>
+      </div>
+
+      <div class="telemetry-grid">
+        <div class="metric"><div class="k">电量</div><div class="v" id="st-battery">--</div></div>
+        <div class="metric"><div class="k">电源模式</div><div class="v" id="st-power">--</div></div>
+        <div class="metric"><div class="k">头部角度</div><div class="v" id="st-pose">0° / 0°</div></div>
+        <div class="metric"><div class="k">当前表情</div><div class="v" id="st-mood">neutral</div></div>
+        <div class="metric"><div class="k">LED 脚本</div><div class="v" id="st-led">idle</div></div>
+        <div class="metric"><div class="k">Wi-Fi / 光照</div><div class="v" id="st-env">--</div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: TABBED CONTROL STUDIO -->
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="control">姿态与表情</button>
+        <button class="tab-btn" data-tab="led">LED 脚本</button>
+        <button class="tab-btn" data-tab="device">绑定与事件</button>
+      </div>
+
+      <!-- TAB 1: HEAD, EXPRESSION & TEXT -->
+      <div class="tab-body active" id="tab-control">
+        <div class="section">
+          <div class="sec-title">
+            <span>头部双轴舵机</span>
+            <span style="font-weight:400; font-size:11px; color:var(--t-fg-faint);">俯仰硬限位保护 5°~85°</span>
+          </div>
+          <div class="slider-row">
+            <span class="lbl">Pan</span>
+            <input type="range" id="pan-slider" min="-180" max="180" value="0" />
+            <span class="val" id="pan-val">0°</span>
+          </div>
+          <div class="slider-row">
+            <span class="lbl">Tilt</span>
+            <input type="range" id="tilt-slider" min="-10" max="70" value="0" />
+            <span class="val" id="tilt-val">0°</span>
+          </div>
+          <div class="slider-row">
+            <span class="lbl">Speed</span>
+            <input type="range" id="speed-slider" min="10" max="100" value="50" />
+            <span class="val" id="speed-val">0.50</span>
+          </div>
+          <div class="btn-row">
+            <button class="primary" id="btn-move">发送角度</button>
+            <button data-preset="center">归中</button>
+            <button data-preset="nod">点头</button>
+            <button data-preset="shake">摇头</button>
+            <button data-preset="tilt_head">歪头</button>
+            <button data-preset="look_around">环顾</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">
+            <span>表情情绪与视线</span>
+            <button class="sm ghost" id="btn-reset-gaze">视线居中</button>
+          </div>
+          <div class="mood-grid" id="mood-btns">
+            <button class="active" data-mood="neutral">中性</button>
+            <button data-mood="happy">开心</button>
+            <button data-mood="shy">害羞</button>
+            <button data-mood="doubt">疑惑</button>
+            <button data-mood="thinking">思考</button>
+            <button data-mood="sleepy">困倦</button>
+            <button data-mood="surprised">惊讶</button>
+            <button data-mood="sad">委屈</button>
+            <button data-mood="angry">生气</button>
+          </div>
+          <div class="gaze-wrap">
+            <div class="gaze-pad" id="gaze-pad" title="拖动调整眼珠视线方向">
+              <div class="gaze-dot" id="gaze-dot"></div>
+            </div>
+            <div class="hint-line">
+              拖动左侧触控板实时移动视线（当前 <code id="gaze-readout">0.0, 0.0</code>），松手后同步到在线设备。
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title"><span>屏幕短文字（居中纯文字，最多 80 字）</span></div>
+          <div style="display:flex; gap:8px;">
+            <input id="screen-text" type="text" maxlength="80" placeholder="输入短句，将在屏幕底部居中显示…" />
+            <button class="primary" id="btn-send-text">显示</button>
+            <button id="btn-clear-text">清空</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: LED KEYFRAME SCRIPTS -->
+      <div class="tab-body" id="tab-led">
+        <div class="section">
+          <div class="sec-title">
+            <span>12 颗 WS2812C 实时灯色</span>
+            <button class="sm" id="btn-led-off">全部关闭 (off)</button>
+          </div>
+          <div class="led-preview-bar">
+            <div class="led-group" id="pip-left"><span class="tag">L 0-5</span></div>
+            <div class="led-group" id="pip-right"><span class="tag">R 6-11</span></div>
+          </div>
+          <div class="list" id="led-list"></div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">
+            <span>创建 / 编辑关键帧脚本</span>
+            <div class="btn-row">
+              <button class="sm ghost" data-tpl="warm">暖光呼吸</button>
+              <button class="sm ghost" data-tpl="cyan">青色流光</button>
+              <button class="sm ghost" data-tpl="alt">左右交替</button>
+            </div>
+          </div>
+          <div class="field-grid">
+            <label class="field">脚本名（小写字母开头）<input id="led-name" type="text" placeholder="warm_breath" /></label>
+            <label class="field">简介<input id="led-desc" type="text" placeholder="柔和陶土暖光呼吸" /></label>
+          </div>
+          <div class="field-grid">
+            <label class="field">亮度 (0~100)<input id="led-bright" type="text" value="55" /></label>
+            <label class="field">循环次数 (0=无限)<input id="led-loop" type="text" value="0" /></label>
+          </div>
+          <label class="field">关键帧 JSON（支持 all / left / right / 0-5 / 单索引）
+            <textarea id="led-steps" rows="5">[
+  {"pixels": {"all": "#D97757"}, "transition": "fade", "ms": 950},
+  {"pixels": {"all": "#3B1F16"}, "transition": "fade", "ms": 950}
+]</textarea>
+          </label>
+          <div class="btn-row">
+            <button id="btn-led-preview">3D 预演</button>
+            <button id="btn-led-save">保存脚本</button>
+            <button class="primary" id="btn-led-save-run">保存并运行</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PAIRING & SENSOR EVENTS -->
+      <div class="tab-body" id="tab-device">
+        <div class="section">
+          <div class="sec-title"><span>签发硬件长期密钥</span></div>
+          <div class="hint-line">
+            WebSocket 端点：<code>/api/plugins/ext/stackchan/ws</code> · 重启不掉线，吊销立即断开。
+          </div>
+          <div style="display:flex; gap:8px;">
+            <input id="dev-name" type="text" value="桌上的 StackChan" maxlength="64" placeholder="设备备注名" />
+            <button class="primary" id="btn-create-dev">签发新密钥</button>
+          </div>
+          <div class="secret-box" id="secret-box"></div>
+          <div class="list" id="device-list"></div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">
+            <span>物理交互与传感事件记录</span>
+            <button class="sm ghost" id="btn-clear-events">清空记录</button>
+          </div>
+          <div class="event-log" id="event-log">暂无事件…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const hasBridge = Boolean(window.tentacle && typeof window.tentacle.fetch === "function");
+
+    function notify(msg, variant = "info") {
+      if (window.tentacle && typeof window.tentacle.toast === "function") {
+        window.tentacle.toast(msg, variant);
+      }
+    }
+
+    async function apiFetch(path, init) {
+      if (!hasBridge) {
+        return { ok: false, status: 0, data: { offline_standalone: true } };
+      }
+      return window.tentacle.fetch(path, init);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtTime(ts) {
+      if (!ts) return "--";
+      return new Date(ts * 1000).toLocaleTimeString();
+    }
+
+    // ── THEME SYNC ──────────────────────────────────────────────
+    if (window.tentacle && window.tentacle.theme) {
+      document.documentElement.dataset.theme = window.tentacle.theme;
+    }
+    if (window.tentacle && typeof window.tentacle.onThemeChange === "function") {
+      window.tentacle.onThemeChange((theme) => {
+        document.documentElement.dataset.theme = theme;
+      });
+    }
+
+    // ── TABS ────────────────────────────────────────────────────
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-body").forEach((body) => {
+          body.classList.toggle("active", body.id === "tab-" + key);
+        });
+      });
+    });
+
+    // ── BUILD 12 LED DOM NODES (3D SIDES + PREVIEW BAR) ─────────
+    const ledDotEls = [];
+    const ledPipEls = [];
+    const leftRail = document.getElementById("led-rail-left");
+    const rightRail = document.getElementById("led-rail-right");
+    const pipLeft = document.getElementById("pip-left");
+    const pipRight = document.getElementById("pip-right");
+
+    for (let i = 0; i < 12; i++) {
+      const dot = document.createElement("div");
+      dot.className = "led-dot";
+      (i < 6 ? leftRail : rightRail).appendChild(dot);
+      ledDotEls.push(dot);
+
+      const pip = document.createElement("div");
+      pip.className = "led-pip";
+      (i < 6 ? pipLeft : pipRight).appendChild(pip);
+      ledPipEls.push(pip);
+    }
+
+    // ── 3D STACKCHAN SIMULATOR STATE ────────────────────────────
+    const sim = {
+      online: false,
+      powerMode: "active",
+      thinking: false,
+
+      // Orbit camera angles
+      camX: -14,
+      camY: 22,
+      targetCamX: -14,
+      targetCamY: 22,
+
+      // Head servo pose (protocol coords: pan -180..180, tilt -40..40)
+      pan: 0,
+      tilt: 0,
+      targetPan: 0,
+      targetTilt: 0,
+      panVel: 0,
+      tiltVel: 0,
+      presetQueue: [],
+      presetNextAt: 0,
+
+      // Face expression & text
+      mood: "neutral",
+      moodExpireAt: 0,
+      gazeX: 0,
+      gazeY: 0,
+      targetGazeX: 0,
+      targetGazeY: 0,
+      text: "",
+      textExpireAt: 0,
+      blinking: false,
+      nextBlinkAt: performance.now() + 2400,
+      blinkEndAt: 0,
+
+      // LED 60fps keyframe player
+      ledScriptName: "idle",
+      ledSteps: [],
+      ledBrightness: 45,
+      ledLoop: 0,
+      ledRemainingLoops: 0,
+      ledStepIdx: 0,
+      ledStepStartAt: 0,
+      ledExpireAt: 0,
+      ledPlaying: false,
+      ledStartRgb: Array.from({ length: 12 }, () => [0, 0, 0]),
+      ledCurRgb: Array.from({ length: 12 }, () => [0, 0, 0]),
+      savedScriptsByName: Object.create(null),
+    };
+
+    const cameraRig = document.getElementById("camera-rig");
+    const scPan = document.getElementById("sc-pan");
+    const scTilt = document.getElementById("sc-tilt");
+    const deskGlow = document.getElementById("desk-glow");
+    const poseReadout = document.getElementById("pose-readout");
+    const faceCanvas = document.getElementById("face-canvas");
+    const fctx = faceCanvas.getContext("2d");
+
+    // ── LED SCRIPT COMPILER (mirrors backend led_scripts.py) ────
+    function parseHex(hex) {
+      const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || "").trim());
+      if (!m) return [0, 0, 0];
+      const n = parseInt(m[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function compileStepsClient(rawSteps) {
+      if (!Array.isArray(rawSteps) || !rawSteps.length) return [];
+      let prev = Array.from({ length: 12 }, () => [0, 0, 0]);
+      const out = [];
+      for (const st of rawSteps.slice(0, 32)) {
+        const colors = prev.map((c) => [...c]);
+        if (Array.isArray(st.colors) && st.colors.length === 12) {
+          for (let i = 0; i < 12; i++) colors[i] = parseHex(st.colors[i]);
+        } else if (Array.isArray(st.pixels) && st.pixels.length === 12) {
+          for (let i = 0; i < 12; i++) colors[i] = parseHex(st.pixels[i]);
+        } else if (typeof st.pixels === "string") {
+          const rgb = parseHex(st.pixels);
+          for (let i = 0; i < 12; i++) colors[i] = [...rgb];
+        } else if (st.pixels && typeof st.pixels === "object") {
+          const entries = Object.entries(st.pixels).sort(([a], [b]) => {
+            const rank = (k) => (k === "all" ? 0 : k === "left" || k === "right" ? 1 : k.includes("-") ? 2 : 3);
+            return rank(a.toLowerCase()) - rank(b.toLowerCase());
+          });
+          for (const [kRaw, hex] of entries) {
+            const k = kRaw.trim().toLowerCase();
+            const rgb = parseHex(hex);
+            if (k === "all") {
+              for (let i = 0; i < 12; i++) colors[i] = [...rgb];
+            } else if (k === "left") {
+              for (let i = 0; i < 6; i++) colors[i] = [...rgb];
+            } else if (k === "right") {
+              for (let i = 6; i < 12; i++) colors[i] = [...rgb];
+            } else if (/^\d+$/.test(k)) {
+              const idx = Number(k);
+              if (idx >= 0 && idx < 12) colors[idx] = [...rgb];
+            } else if (/^(\d+)-(\d+)$/.test(k)) {
+              const [, s, e] = /^(\d+)-(\d+)$/.exec(k);
+              for (let i = Math.max(0, Number(s)); i <= Math.min(11, Number(e)); i++) colors[i] = [...rgb];
+            }
+          }
+        }
+        prev = colors;
+        out.push({
+          colors,
+          fade: String(st.transition || "fade").toLowerCase() !== "step",
+          ms: Math.max(50, Math.min(60000, Number(st.ms || 500))),
+        });
+      }
+      return out;
+    }
+
+    function startSimLedScript(name, rawSteps, brightness = 50, loop = 0, durationMs = 0) {
+      if (name === "off") {
+        sim.ledPlaying = false;
+        sim.ledScriptName = "off";
+        sim.ledSteps = [];
+        sim.ledCurRgb = Array.from({ length: 12 }, () => [0, 0, 0]);
+        document.getElementById("st-led").textContent = "off";
+        return;
+      }
+      const compiled = compileStepsClient(rawSteps);
+      if (!compiled.length) return;
+      const now = performance.now();
+      sim.ledScriptName = name;
+      sim.ledSteps = compiled;
+      sim.ledBrightness = Math.max(0, Math.min(100, Number(brightness ?? 50)));
+      sim.ledLoop = Math.max(0, Number(loop ?? 0));
+      sim.ledRemainingLoops = sim.ledLoop;
+      sim.ledStepIdx = 0;
+      sim.ledStepStartAt = now;
+      sim.ledExpireAt = durationMs > 0 ? now + durationMs : 0;
+      sim.ledStartRgb = sim.ledCurRgb.map((c) => [...c]);
+      sim.ledPlaying = true;
+      document.getElementById("st-led").textContent = name;
+    }
+
+    // ── PRESET HEAD MOTIONS IN 3D ───────────────────────────────
+    function startSimPreset(preset) {
+      const p = sim.targetPan;
+      const t = sim.targetTilt;
+      const seq = [];
+      if (preset === "center") {
+        seq.push({ pan: 0, tilt: 0, hold: 350 });
+      } else if (preset === "nod") {
+        seq.push({ pan: p, tilt: 22, hold: 220 }, { pan: p, tilt: -6, hold: 220 }, { pan: p, tilt: 18, hold: 220 }, { pan: p, tilt: 0, hold: 300 });
+      } else if (preset === "shake") {
+        seq.push({ pan: -24, tilt: t, hold: 210 }, { pan: 24, tilt: t, hold: 220 }, { pan: -20, tilt: t, hold: 210 }, { pan: 0, tilt: t, hold: 300 });
+      } else if (preset === "tilt_head") {
+        seq.push({ pan: -18, tilt: 14, hold: 500 });
+      } else if (preset === "look_around") {
+        seq.push({ pan: -38, tilt: 8, hold: 620 }, { pan: 38, tilt: 12, hold: 680 }, { pan: 0, tilt: 0, hold: 450 });
+      }
+      sim.presetQueue = seq;
+      sim.presetNextAt = performance.now();
+    }
+
+    // ── CAMERA ORBIT & PRESET VIEWS ─────────────────────────────
+    const CAM_PRESETS = {
+      hero:  { x: -14, y: 22 },
+      front: { x: -4,  y: 0 },
+      left:  { x: -10, y: 74 },
+      right: { x: -10, y: -74 },
+      top:   { x: -58, y: 12 },
+    };
+
+    const stageWrap = document.getElementById("stage-wrap");
+    let draggingCam = false;
+    let dragStartX = 0, dragStartY = 0, baseCamX = 0, baseCamY = 0;
+
+    stageWrap.addEventListener("pointerdown", (ev) => {
+      if (ev.target.closest(".stage-toolbar") || ev.target.closest("#head-top-touch")) return;
+      draggingCam = true;
+      dragStartX = ev.clientX;
+      dragStartY = ev.clientY;
+      baseCamX = sim.targetCamX;
+      baseCamY = sim.targetCamY;
+      stageWrap.setPointerCapture(ev.pointerId);
+    });
+    stageWrap.addEventListener("pointermove", (ev) => {
+      if (!draggingCam) return;
+      const dx = ev.clientX - dragStartX;
+      const dy = ev.clientY - dragStartY;
+      sim.targetCamY = baseCamY + dx * 0.48;
+      sim.targetCamX = Math.max(-72, Math.min(28, baseCamX - dy * 0.38));
+    });
+    stageWrap.addEventListener("pointerup", () => { draggingCam = false; });
+    stageWrap.addEventListener("pointercancel", () => { draggingCam = false; });
+    stageWrap.addEventListener("dblclick", () => {
+      sim.targetCamX = CAM_PRESETS.hero.x;
+      sim.targetCamY = CAM_PRESETS.hero.y;
+    });
+
+    document.querySelectorAll("#cam-pills button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = CAM_PRESETS[btn.getAttribute("data-cam")];
+        if (!p) return;
+        sim.targetCamX = p.x;
+        sim.targetCamY = p.y;
+        document.querySelectorAll("#cam-pills button").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    // Petting the 3D head top touch zone!
+    document.getElementById("head-top-touch").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      sim.mood = "happy";
+      sim.moodExpireAt = performance.now() + 2400;
+      startSimPreset("nod");
+      notify("摸了摸 3D StackChan 的头 ^_^", "ok");
+    });
+
+    // ── FACE CANVAS RENDERER (mirrors firmware src/face.cpp) ────
+    function drawFaceCanvas(now) {
+      const W = 320, H = 240;
+      fctx.fillStyle = "#080707";
+      fctx.fillRect(0, 0, W, H);
+
+      const activeMood = (sim.thinking && sim.mood === "neutral") ? "thinking" : sim.mood;
+      const hasText = Boolean(sim.text);
+      const eyeY = hasText ? 78 : 96;
+      const mouthY = hasText ? 124 : 150;
+      const dx = Math.round(sim.gazeX * 16);
+      const dy = Math.round(-sim.gazeY * 12);
+      const lx = 96 + dx, rx = 224 + dx, ey = eyeY + dy;
+
+      fctx.fillStyle = "#f4efe8";
+      fctx.strokeStyle = "#f4efe8";
+      fctx.lineCap = "round";
+
+      // Eyes
+      if (sim.blinking || activeMood === "sleepy") {
+        roundRectFill(fctx, lx - 14, ey - 2.5, 28, 5, 2.5, "#f4efe8");
+        roundRectFill(fctx, rx - 14, ey - 2.5, 28, 5, 2.5, "#f4efe8");
+      } else if (activeMood === "happy") {
+        fctx.lineWidth = 4.5;
+        fctx.beginPath(); fctx.arc(lx, ey + 6, 13, Math.PI * 1.12, Math.PI * 1.88); fctx.stroke();
+        fctx.beginPath(); fctx.arc(rx, ey + 6, 13, Math.PI * 1.12, Math.PI * 1.88); fctx.stroke();
+      } else if (activeMood === "surprised") {
+        fctx.beginPath(); fctx.arc(lx, ey, 12, 0, Math.PI * 2); fctx.fill();
+        fctx.beginPath(); fctx.arc(rx, ey, 12, 0, Math.PI * 2); fctx.fill();
+        fctx.fillStyle = "#080707";
+        fctx.beginPath(); fctx.arc(lx + dx / 3, ey + dy / 3, 4.5, 0, Math.PI * 2); fctx.fill();
+        fctx.beginPath(); fctx.arc(rx + dx / 3, ey + dy / 3, 4.5, 0, Math.PI * 2); fctx.fill();
+      } else {
+        fctx.beginPath(); fctx.arc(lx, ey, 9.5, 0, Math.PI * 2); fctx.fill();
+        fctx.beginPath(); fctx.arc(rx, ey, 9.5, 0, Math.PI * 2); fctx.fill();
+        if (activeMood === "angry") {
+          fctx.fillStyle = "#080707";
+          fctx.beginPath(); fctx.moveTo(lx - 14, ey - 15); fctx.lineTo(lx + 14, ey - 4); fctx.lineTo(lx + 14, ey - 15); fctx.fill();
+          fctx.beginPath(); fctx.moveTo(rx + 14, ey - 15); fctx.lineTo(rx - 14, ey - 4); fctx.lineTo(rx - 14, ey - 15); fctx.fill();
+        } else if (activeMood === "sad") {
+          fctx.fillStyle = "#080707";
+          fctx.beginPath(); fctx.moveTo(lx - 14, ey - 15); fctx.lineTo(lx - 14, ey - 3); fctx.lineTo(lx + 13, ey - 15); fctx.fill();
+          fctx.beginPath(); fctx.moveTo(rx + 14, ey - 15); fctx.lineTo(rx + 14, ey - 3); fctx.lineTo(rx - 13, ey - 15); fctx.fill();
+        } else if (activeMood === "doubt") {
+          fctx.fillStyle = "#080707";
+          fctx.fillRect(lx - 12, ey - 12, 24, 7);
+          fctx.fillRect(rx - 12, ey - 10, 24, 5);
+        } else if (activeMood === "thinking") {
+          fctx.fillStyle = "#6d9bc3";
+          fctx.beginPath(); fctx.arc(lx + 3, ey - 4, 3, 0, Math.PI * 2); fctx.fill();
+          fctx.beginPath(); fctx.arc(rx + 3, ey - 4, 3, 0, Math.PI * 2); fctx.fill();
+        }
+      }
+
+      // Mouth
+      fctx.fillStyle = "#f4efe8";
+      fctx.strokeStyle = "#f4efe8";
+      if (activeMood === "happy") {
+        fctx.beginPath(); fctx.arc(W / 2, mouthY - 2, 18, 0.12, Math.PI - 0.12); fctx.closePath(); fctx.fill();
+      } else if (activeMood === "sad") {
+        fctx.lineWidth = 4;
+        fctx.beginPath(); fctx.arc(W / 2, mouthY + 13, 15, Math.PI * 1.15, Math.PI * 1.85); fctx.stroke();
+      } else if (activeMood === "angry") {
+        roundRectFill(fctx, W / 2 - 18, mouthY, 36, 5, 2.5, "#f4efe8");
+      } else if (activeMood === "surprised") {
+        fctx.beginPath(); fctx.ellipse(W / 2, mouthY + 2, 10, 13, 0, 0, Math.PI * 2); fctx.fill();
+        fctx.fillStyle = "#080707";
+        fctx.beginPath(); fctx.ellipse(W / 2, mouthY + 2, 5, 8, 0, 0, Math.PI * 2); fctx.fill();
+      } else if (activeMood === "sleepy") {
+        const r = 4.5 + ((Math.sin(now * 0.0025) + 1) * 0.5) * 3.5;
+        fctx.beginPath(); fctx.arc(W / 2, mouthY + 2, r, 0, Math.PI * 2); fctx.fill();
+      } else if (activeMood === "doubt") {
+        roundRectFill(fctx, W / 2 - 16, mouthY, 32, 4.5, 2, "#f4efe8");
+      } else if (activeMood === "shy") {
+        fctx.lineWidth = 3.5;
+        fctx.beginPath(); fctx.arc(W / 2 - 7, mouthY - 1, 7, 0.2, Math.PI - 0.2); fctx.stroke();
+        fctx.beginPath(); fctx.arc(W / 2 + 7, mouthY - 1, 7, 0.2, Math.PI - 0.2); fctx.stroke();
+      } else if (activeMood === "thinking") {
+        const phase = Math.floor(now / 260) % 4;
+        for (let i = 0; i < 3; i++) {
+          fctx.fillStyle = i < phase ? "#d97757" : "#443a31";
+          fctx.beginPath(); fctx.arc(W / 2 - 14 + i * 14, mouthY + 2, 4, 0, Math.PI * 2); fctx.fill();
+        }
+      } else {
+        roundRectFill(fctx, W / 2 - 26, mouthY, 52, 6, 3, "#f4efe8");
+      }
+
+      // Blush / Extras
+      if (activeMood === "shy" || activeMood === "happy") {
+        fctx.fillStyle = "rgba(232, 134, 114, 0.65)";
+        fctx.beginPath(); fctx.ellipse(lx - 26, ey + 22, 13, 6.5, 0, 0, Math.PI * 2); fctx.fill();
+        fctx.beginPath(); fctx.ellipse(rx + 26, ey + 22, 13, 6.5, 0, 0, Math.PI * 2); fctx.fill();
+      }
+      if (activeMood === "doubt") {
+        fctx.fillStyle = "#6d9bc3";
+        fctx.beginPath(); fctx.arc(262, 56, 7, 0, Math.PI * 2); fctx.fill();
+        fctx.beginPath(); fctx.moveTo(255, 55); fctx.lineTo(269, 55); fctx.lineTo(262, 38); fctx.fill();
+      }
+      if (activeMood === "sleepy") {
+        const sdy = Math.sin(now * 0.003) * 5;
+        fctx.fillStyle = "#ada291";
+        fctx.font = "bold 16px monospace";
+        fctx.fillText("z", 246, 66 + sdy);
+        fctx.font = "bold 20px monospace";
+        fctx.fillText("Z", 264, 48 - sdy);
+      }
+
+      // Top-right status indicator dot
+      let dotCol = "#6b6359";
+      if (sim.powerMode === "low_battery") {
+        dotCol = Math.floor(now / 700) % 2 === 0 ? "#cf6a5f" : "#4d231f";
+      } else if (sim.online) {
+        dotCol = "#7fa66a";
+      } else {
+        dotCol = "#d4a359";
+      }
+      fctx.fillStyle = dotCol;
+      fctx.beginPath(); fctx.arc(W - 14, 14, 4.5, 0, Math.PI * 2); fctx.fill();
+
+      // Plain centered subtitle text directly on black screen (no box/border)
+      if (hasText) {
+        fctx.fillStyle = "#ece5da";
+        fctx.font = "18px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        fctx.textAlign = "center";
+        fctx.textBaseline = "middle";
+        drawCenteredWrappedText(fctx, sim.text, W / 2, 198, W - 36, 24, 2);
+        fctx.textAlign = "left";
+        fctx.textBaseline = "alphabetic";
+      }
+    }
+
+    function roundRectFill(ctx, x, y, w, h, r, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fill();
+    }
+    function drawCenteredWrappedText(ctx, text, cx, cy, maxWidth, lineHeight, maxLines) {
+      const lines = [];
+      let cur = "";
+      for (const ch of text) {
+        const test = cur + ch;
+        if (ctx.measureText(test).width > maxWidth && cur) {
+          lines.push(cur);
+          if (lines.length >= maxLines) break;
+          cur = ch;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur && lines.length < maxLines) lines.push(cur);
+      const startY = cy - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, cx, startY + idx * lineHeight);
+      });
+    }
+
+    // ── LED 60FPS ANIMATION TICK ────────────────────────────────
+    function tickLeds(now) {
+      let frame = sim.ledCurRgb;
+      if (sim.ledPlaying && sim.ledSteps.length) {
+        if (sim.ledExpireAt > 0 && now >= sim.ledExpireAt) {
+          sim.ledPlaying = false;
+          sim.ledScriptName = "off";
+          frame = Array.from({ length: 12 }, () => [0, 0, 0]);
+        } else {
+          const kf = sim.ledSteps[sim.ledStepIdx];
+          const elapsed = now - sim.ledStepStartAt;
+          const t = kf.ms > 0 ? Math.min(1, elapsed / kf.ms) : 1;
+          const next = [];
+          for (let i = 0; i < 12; i++) {
+            if (!kf.fade) {
+              next.push([...kf.colors[i]]);
+            } else {
+              next.push([
+                Math.round(sim.ledStartRgb[i][0] + (kf.colors[i][0] - sim.ledStartRgb[i][0]) * t),
+                Math.round(sim.ledStartRgb[i][1] + (kf.colors[i][1] - sim.ledStartRgb[i][1]) * t),
+                Math.round(sim.ledStartRgb[i][2] + (kf.colors[i][2] - sim.ledStartRgb[i][2]) * t),
+              ]);
+            }
+          }
+          sim.ledCurRgb = next;
+          frame = next;
+          if (elapsed >= kf.ms) {
+            sim.ledStartRgb = next.map((c) => [...c]);
+            sim.ledStepIdx++;
+            sim.ledStepStartAt = now;
+            if (sim.ledStepIdx >= sim.ledSteps.length) {
+              if (sim.ledRemainingLoops > 0) {
+                sim.ledRemainingLoops--;
+                if (sim.ledRemainingLoops === 0) sim.ledPlaying = false;
+              }
+              sim.ledStepIdx = 0;
+            }
+          }
+        }
+      } else if (sim.thinking) {
+        const head = (now * 0.008) % 12;
+        frame = Array.from({ length: 12 }, (_, i) => {
+          let d = Math.abs(i - head);
+          if (d > 6) d = 12 - d;
+          const g = Math.max(0.08, 1 - d * 0.32);
+          return [Math.round(217 * g), Math.round(135 * g), Math.round(95 * g)];
+        });
+        sim.ledCurRgb = frame;
+      }
+
+      const scale = sim.ledPlaying ? (sim.ledBrightness / 100) : (sim.thinking ? 0.85 : 0);
+      let sumR = 0, sumG = 0, sumB = 0;
+      for (let i = 0; i < 12; i++) {
+        const r = Math.round(frame[i][0] * scale);
+        const g = Math.round(frame[i][1] * scale);
+        const b = Math.round(frame[i][2] * scale);
+        sumR += r; sumG += g; sumB += b;
+        const lit = (r + g + b) > 10;
+        const css = lit ? `rgb(${r},${g},${b})` : "#2b2723";
+        ledDotEls[i].style.background = css;
+        ledDotEls[i].style.boxShadow = lit
+          ? `0 0 10px rgba(${r},${g},${b},0.9), 0 0 22px rgba(${r},${g},${b},0.45)`
+          : "inset 0 1px 1px rgba(0,0,0,0.5)";
+        ledPipEls[i].style.background = lit ? css : "var(--t-bg-elevated)";
+        ledPipEls[i].style.boxShadow = lit ? `0 0 7px rgba(${r},${g},${b},0.65)` : "none";
+      }
+
+      const avgR = Math.round(sumR / 12), avgG = Math.round(sumG / 12), avgB = Math.round(sumB / 12);
+      const energy = (avgR + avgG + avgB) / 765;
+      if (energy > 0.03) {
+        deskGlow.style.opacity = String(Math.min(0.55, energy * 0.85));
+        deskGlow.style.background = `radial-gradient(circle, rgba(${avgR},${avgG},${avgB},0.7) 0%, transparent 68%)`;
+      } else {
+        deskGlow.style.opacity = "0";
+      }
+    }
+
+    // ── MAIN 60FPS ANIMATION LOOP ───────────────────────────────
+    function animate(now) {
+      // Camera orbit smoothing
+      sim.camX += (sim.targetCamX - sim.camX) * 0.14;
+      sim.camY += (sim.targetCamY - sim.camY) * 0.14;
+
+      // Head preset queue
+      if (sim.presetQueue.length && now >= sim.presetNextAt) {
+        const step = sim.presetQueue.shift();
+        sim.targetPan = step.pan;
+        sim.targetTilt = step.tilt;
+        sim.presetNextAt = now + step.hold;
+      }
+
+      // Critically damped spring head physics with clean deadzone snap (zero +/-0.0 jitter)
+      const k = 0.12, damp = 0.72;
+      sim.panVel = (sim.panVel + (sim.targetPan - sim.pan) * k) * damp;
+      sim.tiltVel = (sim.tiltVel + (sim.targetTilt - sim.tilt) * k) * damp;
+      sim.pan += sim.panVel;
+      sim.tilt += sim.tiltVel;
+      if (Math.abs(sim.targetPan - sim.pan) < 0.06 && Math.abs(sim.panVel) < 0.06) {
+        sim.pan = sim.targetPan;
+        sim.panVel = 0;
+      }
+      if (Math.abs(sim.targetTilt - sim.tilt) < 0.06 && Math.abs(sim.tiltVel) < 0.06) {
+        sim.tilt = sim.targetTilt;
+        sim.tiltVel = 0;
+      }
+
+      // Mood / text auto-expiry
+      if (sim.moodExpireAt > 0 && now >= sim.moodExpireAt) {
+        sim.mood = "neutral";
+        sim.moodExpireAt = 0;
+        syncMoodButtons();
+      }
+      if (sim.textExpireAt > 0 && now >= sim.textExpireAt) {
+        sim.text = "";
+        sim.textExpireAt = 0;
+      }
+
+      // Smooth gaze + natural blink
+      sim.gazeX += (sim.targetGazeX - sim.gazeX) * 0.2;
+      sim.gazeY += (sim.targetGazeY - sim.gazeY) * 0.2;
+      if (!sim.blinking && now >= sim.nextBlinkAt) {
+        sim.blinking = true;
+        sim.blinkEndAt = now + 130;
+      } else if (sim.blinking && now >= sim.blinkEndAt) {
+        sim.blinking = false;
+        sim.nextBlinkAt = now + 2600 + Math.random() * 3400;
+      }
+
+      // Apply 3D transforms: map protocol tilt (-10..+70) -> physical upward pitch (5°..85°), seated cleanly on neck
+      const physicalPitch = Math.max(5, Math.min(85, 15 + sim.tilt));
+      const fmtDeg = (v) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
+      const fmtInt = (v) => String(Math.abs(v) < 0.5 ? 0 : Math.round(v));
+      cameraRig.style.transform = `rotateX(${sim.camX.toFixed(2)}deg) rotateY(${sim.camY.toFixed(2)}deg)`;
+      scPan.style.transform = `translateY(61px) rotateY(${(-sim.pan).toFixed(2)}deg)`;
+      scTilt.style.transform = `translate3d(0, -48px, 0) rotateX(${physicalPitch.toFixed(2)}deg)`;
+
+      poseReadout.textContent = `Pan ${fmtDeg(sim.pan)}° · Tilt ${fmtDeg(sim.tilt)}° · ${sim.mood}`;
+      document.getElementById("st-pose").textContent = `${fmtInt(sim.pan)}° / ${fmtInt(sim.tilt)}°`;
+      document.getElementById("st-mood").textContent = sim.mood;
+
+      tickLeds(now);
+      drawFaceCanvas(now);
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    // ── SLIDERS WITH CUSTOM FILL TRACK ──────────────────────────
+    const panSlider = document.getElementById("pan-slider");
+    const tiltSlider = document.getElementById("tilt-slider");
+    const speedSlider = document.getElementById("speed-slider");
+
+    function paintSlider(el) {
+      const min = Number(el.min), max = Number(el.max), val = Number(el.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      el.style.setProperty("--fill", pct.toFixed(1) + "%");
+    }
+    [panSlider, tiltSlider, speedSlider].forEach(paintSlider);
+
+    panSlider.addEventListener("input", () => {
+      paintSlider(panSlider);
+      document.getElementById("pan-val").textContent = panSlider.value + "°";
+      sim.presetQueue = [];
+      sim.targetPan = Number(panSlider.value);
+    });
+    tiltSlider.addEventListener("input", () => {
+      paintSlider(tiltSlider);
+      document.getElementById("tilt-val").textContent = tiltSlider.value + "°";
+      sim.presetQueue = [];
+      sim.targetTilt = Number(tiltSlider.value);
+    });
+    speedSlider.addEventListener("input", () => {
+      paintSlider(speedSlider);
+      document.getElementById("speed-val").textContent = (Number(speedSlider.value) / 100).toFixed(2);
+    });
+
+    // ── 2D GAZE PAD ─────────────────────────────────────────────
+    const gazePad = document.getElementById("gaze-pad");
+    const gazeDot = document.getElementById("gaze-dot");
+    const gazeReadout = document.getElementById("gaze-readout");
+    let draggingGaze = false;
+
+    function updateGazeFromPointer(ev) {
+      const rect = gazePad.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, ((ev.clientX - rect.left) / rect.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, -(((ev.clientY - rect.top) / rect.height) * 2 - 1)));
+      sim.targetGazeX = nx;
+      sim.targetGazeY = ny;
+      gazeDot.style.left = ((nx + 1) * 50) + "%";
+      gazeDot.style.top = ((1 - ny) * 50) + "%";
+      gazeReadout.textContent = `${nx.toFixed(2)}, ${ny.toFixed(2)}`;
+    }
+    gazePad.addEventListener("pointerdown", (ev) => {
+      draggingGaze = true;
+      gazePad.setPointerCapture(ev.pointerId);
+      updateGazeFromPointer(ev);
+    });
+    gazePad.addEventListener("pointermove", (ev) => { if (draggingGaze) updateGazeFromPointer(ev); });
+    gazePad.addEventListener("pointerup", () => {
+      if (!draggingGaze) return;
+      draggingGaze = false;
+      if (sim.online) {
+        sendControl("/control/expression", {
+          mood: sim.mood,
+          gaze_x: Number(sim.targetGazeX.toFixed(2)),
+          gaze_y: Number(sim.targetGazeY.toFixed(2)),
+        }, "已同步视线");
+      }
+    });
+    document.getElementById("btn-reset-gaze").addEventListener("click", () => {
+      sim.targetGazeX = 0; sim.targetGazeY = 0;
+      gazeDot.style.left = "50%"; gazeDot.style.top = "50%";
+      gazeReadout.textContent = "0.00, 0.00";
+      if (sim.online) {
+        sendControl("/control/expression", { mood: sim.mood, gaze_x: 0, gaze_y: 0 }, "已复位视线");
+      }
+    });
+
+    function syncMoodButtons() {
+      document.querySelectorAll("#mood-btns button").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-mood") === sim.mood);
+      });
+    }
+
+    // ── BACKEND SYNC & CONTROL CALLS ────────────────────────────
+    async function sendControl(path, body, okMsg) {
+      if (!hasBridge) return;
+      const res = await apiFetch(path, { method: "POST", body });
+      if (!res.ok) {
+        notify(res.data?.detail || "请求失败", "error");
+        return;
+      }
+      const st = res.data?.status;
+      if (st === "executed" || st === "sent") {
+        notify(okMsg, "ok");
+      } else if (st === "offline") {
+        notify("实机离线，已在 3D 视图本地预演", "info");
+      } else {
+        notify(res.data?.error || `状态: ${st}`, "info");
+      }
+    }
+
+    document.getElementById("btn-move").addEventListener("click", () => {
+      const pan = Number(panSlider.value);
+      const tilt = Number(tiltSlider.value);
+      sim.presetQueue = [];
+      sim.targetPan = pan;
+      sim.targetTilt = tilt;
+      sendControl("/control/move-head", {
+        pan, tilt, speed: Number(speedSlider.value) / 100, release_after: true,
+      }, `已转动到 (${pan}°, ${tilt}°)`);
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = btn.getAttribute("data-preset");
+        startSimPreset(preset);
+        if (preset === "center") {
+          panSlider.value = "0"; tiltSlider.value = "0";
+          paintSlider(panSlider); paintSlider(tiltSlider);
+          document.getElementById("pan-val").textContent = "0°";
+          document.getElementById("tilt-val").textContent = "0°";
+        }
+        sendControl("/control/move-head", {
+          preset, speed: Number(speedSlider.value) / 100, release_after: true,
+        }, `已执行预设动作: ${preset}`);
+      });
+    });
+
+    document.querySelectorAll("#mood-btns button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mood = btn.getAttribute("data-mood");
+        sim.mood = mood;
+        sim.moodExpireAt = 0;
+        syncMoodButtons();
+        sendControl("/control/expression", {
+          mood,
+          gaze_x: Number(sim.targetGazeX.toFixed(2)),
+          gaze_y: Number(sim.targetGazeY.toFixed(2)),
+        }, `已切换表情: ${mood}`);
+      });
+    });
+
+    document.getElementById("btn-send-text").addEventListener("click", () => {
+      const text = document.getElementById("screen-text").value.trim();
+      if (!text) return;
+      sim.text = text;
+      sim.textExpireAt = performance.now() + 8000;
+      sendControl("/control/text", { text, duration_ms: 8000 }, "已发送到屏幕");
+    });
+
+    document.getElementById("btn-clear-text").addEventListener("click", () => {
+      sim.text = "";
+      sim.textExpireAt = 0;
+      document.getElementById("screen-text").value = "";
+      sendControl("/control/text", { clear: true }, "已清空屏幕文字");
+    });
+
+    // ── LED SCRIPT TEMPLATES & EDITOR ───────────────────────────
+    const LED_TEMPLATES = {
+      warm: {
+        name: "warm_breath",
+        desc: "暖陶土呼吸光",
+        steps: [
+          { pixels: { all: "#D97757" }, transition: "fade", ms: 950 },
+          { pixels: { all: "#3B1F16" }, transition: "fade", ms: 950 },
+        ],
+      },
+      cyan: {
+        name: "cyan_wave",
+        desc: "青色流水波纹",
+        steps: [
+          { pixels: { "0-1": "#5EEAD4", "2-11": "#0D2426" }, transition: "fade", ms: 260 },
+          { pixels: { "2-3": "#5EEAD4", "0-1": "#0D2426", "4-11": "#0D2426" }, transition: "fade", ms: 260 },
+          { pixels: { "4-5": "#5EEAD4", "0-3": "#0D2426", "6-11": "#0D2426" }, transition: "fade", ms: 260 },
+          { pixels: { "6-7": "#5EEAD4", "0-5": "#0D2426", "8-11": "#0D2426" }, transition: "fade", ms: 260 },
+          { pixels: { "8-9": "#5EEAD4", "0-7": "#0D2426", "10-11": "#0D2426" }, transition: "fade", ms: 260 },
+          { pixels: { "10-11": "#5EEAD4", "0-9": "#0D2426" }, transition: "fade", ms: 260 },
+        ],
+      },
+      alt: {
+        name: "warm_alt",
+        desc: "左右暖金交替",
+        steps: [
+          { pixels: { left: "#E58E6E", right: "#1A1410" }, transition: "fade", ms: 420 },
+          { pixels: { left: "#1A1410", right: "#D4A359" }, transition: "fade", ms: 420 },
+        ],
+      },
+    };
+
+    document.querySelectorAll("[data-tpl]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tpl = LED_TEMPLATES[btn.getAttribute("data-tpl")];
+        if (!tpl) return;
+        document.getElementById("led-name").value = tpl.name;
+        document.getElementById("led-desc").value = tpl.desc;
+        document.getElementById("led-steps").value = JSON.stringify(tpl.steps, null, 2);
+        startSimLedScript(tpl.name, tpl.steps, Number(document.getElementById("led-bright").value || 55), 0, 0);
+      });
+    });
+
+    document.getElementById("btn-led-preview").addEventListener("click", () => {
+      try {
+        const steps = JSON.parse(document.getElementById("led-steps").value);
+        const name = document.getElementById("led-name").value.trim() || "preview";
+        const bright = Number(document.getElementById("led-bright").value || 55);
+        const loop = Number(document.getElementById("led-loop").value || 0);
+        startSimLedScript(name, steps, bright, loop, 0);
+        notify("已在 3D 视图预演灯效", "ok");
+      } catch (_e) {
+        notify("steps JSON 格式错误", "error");
+      }
+    });
+
+    document.getElementById("btn-led-off").addEventListener("click", () => {
+      startSimLedScript("off", []);
+      sendControl("/control/led/run", { name: "off" }, "已关闭灯效");
+    });
+
+    async function runLedScript(name) {
+      const saved = sim.savedScriptsByName[name];
+      if (name === "off") {
+        startSimLedScript("off", []);
+      } else if (saved && saved.steps) {
+        startSimLedScript(name, saved.steps, saved.brightness, saved.loop, 0);
+      }
+      await sendControl("/control/led/run", { name }, `已运行灯效: ${name}`);
+    }
+
+    async function saveLed(alsoRun) {
+      const name = document.getElementById("led-name").value.trim();
+      const description = document.getElementById("led-desc").value.trim();
+      const brightness = Math.max(0, Math.min(100, Number(document.getElementById("led-bright").value || 55)));
+      const loop = Math.max(0, Number(document.getElementById("led-loop").value || 0));
+      let steps;
+      try {
+        steps = JSON.parse(document.getElementById("led-steps").value);
+      } catch (_e) {
+        notify("steps JSON 格式错误", "error");
+        return;
+      }
+      if (!hasBridge) {
+        startSimLedScript(name || "preview", steps, brightness, loop, 0);
+        return;
+      }
+      const res = await apiFetch("/led-scripts", {
+        method: "POST",
+        body: { name, description, steps, brightness, loop },
+      });
+      if (!res.ok) {
+        notify(res.data?.detail || "保存失败", "error");
+        return;
+      }
+      notify(`已保存灯效脚本: ${res.data.name}`, "ok");
+      if (alsoRun) {
+        startSimLedScript(res.data.name, steps, brightness, loop, 0);
+        await sendControl("/control/led/run", { name: res.data.name }, `已运行灯效: ${res.data.name}`);
+      }
+      refresh();
+    }
+
+    document.getElementById("btn-led-save").addEventListener("click", () => saveLed(false));
+    document.getElementById("btn-led-save-run").addEventListener("click", () => saveLed(true));
+
+    // ── RENDER LISTS & STATUS FROM BACKEND ──────────────────────
+    function renderLedScripts(scripts) {
+      const el = document.getElementById("led-list");
+      sim.savedScriptsByName = Object.create(null);
+      for (const s of scripts) sim.savedScriptsByName[s.name] = s;
+      if (!scripts.length) {
+        el.innerHTML = '<div class="hint-line">暂无已保存灯效脚本。</div>';
+        return;
+      }
+      el.innerHTML = scripts.map((s) => `
+        <div class="item">
+          <div class="item-main">
+            <div class="item-title">
+              <span>${escapeHtml(s.name)}</span>
+              ${s.builtin ? '<span class="badge muted">内置</span>' : ''}
+            </div>
+            <div class="item-meta">${escapeHtml(s.description || "")} · ${s.step_count || 0} 帧 · 亮度 ${s.brightness}%</div>
+          </div>
+          <div class="btn-row">
+            <button class="sm" data-led-run="${escapeHtml(s.name)}">运行</button>
+            ${s.builtin ? "" : `<button class="sm ghost" data-led-edit="${escapeHtml(s.name)}">编辑</button>`}
+            ${s.builtin ? "" : `<button class="sm danger" data-led-del="${escapeHtml(s.name)}">删除</button>`}
+          </div>
+        </div>
+      `).join("");
+
+      el.querySelectorAll("[data-led-run]").forEach((b) => {
+        b.addEventListener("click", () => runLedScript(b.getAttribute("data-led-run")));
+      });
+      el.querySelectorAll("[data-led-edit]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const s = sim.savedScriptsByName[b.getAttribute("data-led-edit")];
+          if (!s) return;
+          document.getElementById("led-name").value = s.name;
+          document.getElementById("led-desc").value = s.description || "";
+          document.getElementById("led-bright").value = String(s.brightness ?? 45);
+          document.getElementById("led-loop").value = String(s.loop ?? 0);
+          if (s.steps) document.getElementById("led-steps").value = JSON.stringify(s.steps, null, 2);
+        });
+      });
+      el.querySelectorAll("[data-led-del]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const name = b.getAttribute("data-led-del");
+          const res = await apiFetch(`/led-scripts/${encodeURIComponent(name)}`, { method: "DELETE" });
+          if (res.ok) {
+            notify(`已删除脚本 ${name}`, "ok");
+            refresh();
+          } else {
+            notify(res.data?.detail || "删除失败", "error");
+          }
+        });
+      });
+    }
+
+    function renderDevices(devices) {
+      const el = document.getElementById("device-list");
+      if (!devices.length) {
+        el.innerHTML = '<div class="hint-line">尚未绑定设备，点击上方“签发新密钥”生成凭证。</div>';
+        return;
+      }
+      el.innerHTML = devices.map((d) => `
+        <div class="item">
+          <div class="item-main">
+            <div class="item-title">
+              <span>${escapeHtml(d.name)}</span>
+              <span class="badge ${d.online ? "ok" : "muted"}"><span class="dot"></span>${d.online ? "在线" : "离线"}</span>
+            </div>
+            <div class="item-meta">${escapeHtml(d.device_id)} · ${escapeHtml(d.firmware || "未连接")} · ${fmtTime(d.last_seen_at)}</div>
+          </div>
+          <button class="sm danger" data-revoke="${escapeHtml(d.device_id)}">吊销</button>
+        </div>
+      `).join("");
+
+      el.querySelectorAll("[data-revoke]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.getAttribute("data-revoke");
+          const res = await apiFetch(`/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
+          if (res.ok) {
+            notify(`已吊销设备 ${id}`, "ok");
+            refresh();
+          } else {
+            notify(res.data?.detail || "吊销失败", "error");
+          }
+        });
+      });
+    }
+
+    function renderEvents(events) {
+      const el = document.getElementById("event-log");
+      if (!events.length) {
+        el.textContent = "暂无物理交互或传感事件…";
+        return;
+      }
+      el.textContent = events
+        .map((e) => `[${fmtTime(e.timestamp)}] ${e.kind} ${JSON.stringify(e.data || {})}`)
+        .join("\n");
+    }
+
+    function applyTelemetryToSim(t) {
+      if (!t || typeof t !== "object") return;
+      if (t.battery_pct !== undefined) {
+        document.getElementById("st-battery").textContent = `${t.battery_pct}%${t.charging ? " ⚡" : ""}`;
+      }
+      if (t.power_mode) {
+        sim.powerMode = t.power_mode;
+        document.getElementById("st-power").textContent = t.power_mode;
+      }
+      const envParts = [];
+      if (t.wifi_rssi !== undefined) envParts.push(`${t.wifi_rssi}dBm`);
+      if (t.ambient_lux !== undefined) envParts.push(`${t.ambient_lux}lx`);
+      if (envParts.length) document.getElementById("st-env").textContent = envParts.join(" · ");
+
+      if (typeof t.pan === "number") {
+        sim.targetPan = t.pan;
+        panSlider.value = String(Math.round(t.pan));
+        paintSlider(panSlider);
+        document.getElementById("pan-val").textContent = panSlider.value + "°";
+      }
+      if (typeof t.tilt === "number") {
+        sim.targetTilt = t.tilt;
+        tiltSlider.value = String(Math.round(t.tilt));
+        paintSlider(tiltSlider);
+        document.getElementById("tilt-val").textContent = tiltSlider.value + "°";
+      }
+      if (t.mood) {
+        sim.mood = t.mood;
+        syncMoodButtons();
+      }
+      if (t.led_script) {
+        document.getElementById("st-led").textContent = t.led_script;
+        if (t.led_script !== sim.ledScriptName) {
+          const saved = sim.savedScriptsByName[t.led_script];
+          if (t.led_script === "off") startSimLedScript("off", []);
+          else if (saved && saved.steps) startSimLedScript(saved.name, saved.steps, saved.brightness, saved.loop, 0);
+        }
+      }
+    }
+
+    function renderStatus(data) {
+      sim.online = Boolean(data && data.online);
+      const badge = document.getElementById("online-badge");
+      const text = document.getElementById("online-text");
+      badge.className = "badge " + (sim.online ? "ok" : "muted");
+      text.textContent = sim.online ? `实机在线 (${data.online_count})` : "离线 · 3D 预演";
+
+      renderLedScripts(data.led_scripts || []);
+      renderDevices(data.devices || []);
+      renderEvents(data.recent_events || []);
+
+      const dev = data.primary_device || {};
+      if (sim.online && dev.telemetry) {
+        applyTelemetryToSim(dev.telemetry);
+      }
+    }
+
+    async function refresh() {
+      const res = await apiFetch("/status?event_limit=25");
+      if (res.ok && res.data) {
+        renderStatus(res.data);
+      }
+    }
+
+    document.getElementById("btn-refresh").addEventListener("click", refresh);
+
+    document.getElementById("btn-create-dev").addEventListener("click", async () => {
+      const name = document.getElementById("dev-name").value.trim() || "StackChan";
+      const res = await apiFetch("/devices", { method: "POST", body: { name } });
+      if (!res.ok) {
+        notify(res.data?.detail || "签发失败", "error");
+        return;
+      }
+      const box = document.getElementById("secret-box");
+      box.style.display = "block";
+      box.textContent =
+        "请立即保存以下设备密钥（仅展示一次，服务端仅存哈希）：\n" +
+        JSON.stringify({
+          device_id: res.data.device_id,
+          device_secret: res.data.secret,
+          ws_path: res.data.ws_path,
+        }, null, 2);
+      notify("已签发新设备密钥", "ok");
+      refresh();
+    });
+
+    document.getElementById("btn-clear-events").addEventListener("click", async () => {
+      const res = await apiFetch("/events", { method: "DELETE" });
+      if (res.ok) {
+        notify("已清空事件记录", "ok");
+        refresh();
+      }
+    });
+
+    // Live WS event push from Tentacle host (syncs 3D robot when AI calls tools!)
+    if (window.tentacle && typeof window.tentacle.onEvent === "function") {
+      window.tentacle.onEvent((eventName, payload) => {
+        if (eventName === "host_state" && payload) {
+          sim.thinking = payload.state === "thinking";
+          document.getElementById("sim-mode-badge").style.display = sim.thinking ? "inline-flex" : "none";
+          return;
+        }
+        if (eventName === "telemetry" && payload && payload.telemetry) {
+          applyTelemetryToSim(payload.telemetry);
+          return;
+        }
+        if (eventName === "command_executed" && payload) {
+          const { action, params, state } = payload;
+          if (action === "move_head" && params) {
+            if (params.preset) startSimPreset(params.preset);
+            else {
+              sim.presetQueue = [];
+              if (typeof params.pan === "number") sim.targetPan = params.pan;
+              if (typeof params.tilt === "number") sim.targetTilt = params.tilt;
+            }
+          } else if (action === "set_expression" && params) {
+            sim.mood = params.mood || "neutral";
+            sim.moodExpireAt = params.duration_ms > 0 ? performance.now() + params.duration_ms : 0;
+            if (typeof params.gaze_x === "number") sim.targetGazeX = params.gaze_x;
+            if (typeof params.gaze_y === "number") sim.targetGazeY = params.gaze_y;
+            syncMoodButtons();
+          } else if (action === "show_text" && params) {
+            if (params.clear) {
+              sim.text = ""; sim.textExpireAt = 0;
+            } else {
+              sim.text = params.text || "";
+              sim.textExpireAt = params.duration_ms > 0 ? performance.now() + params.duration_ms : 0;
+            }
+          } else if (action === "run_led_script" && params) {
+            startSimLedScript(
+              params.name || "custom",
+              params.steps || [],
+              params.brightness ?? 45,
+              params.loop ?? 0,
+              params.duration_ms ?? 0
+            );
+          }
+          if (state) applyTelemetryToSim(state);
+          return;
+        }
+        refresh();
+      });
+    }
+
+    // Initial load (plus subtle warm ambient LED demo when opened standalone)
+    if (hasBridge) {
+      refresh();
+    } else {
+      renderLedScripts([
+        { name: "off", description: "内置：关闭全部 12 颗 RGB 灯珠", builtin: true, brightness: 0, loop: 1, step_count: 1 },
+        { name: "warm_breath", description: "示例：暖陶土呼吸光", builtin: false, brightness: 55, loop: 0, step_count: 2, steps: LED_TEMPLATES.warm.steps },
+      ]);
+      startSimLedScript("warm_breath", LED_TEMPLATES.warm.steps, 55, 0, 0);
+    }
+  </script>
+</body>
+</html>

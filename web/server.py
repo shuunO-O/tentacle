@@ -142,6 +142,7 @@ def create_app(
     app.include_router(backups_router(ctx, auth_dep))
     app.include_router(ws_router(ctx))
     if plugin_manager is not None:
+        ws_device_dep = ctx.ws_device_dependency()
         for ext_plugin_id, ext_router in plugin_manager.get_extension_routers():
             app.include_router(
                 ext_router,
@@ -149,6 +150,14 @@ def create_app(
                 dependencies=[auth_dep],
                 tags=[f"plugin:{ext_plugin_id}"],
             )
+        if hasattr(plugin_manager, "get_extension_ws_routers"):
+            for ext_plugin_id, ext_ws_router in plugin_manager.get_extension_ws_routers():
+                app.include_router(
+                    ext_ws_router,
+                    prefix=f"/api/plugins/ext/{ext_plugin_id}",
+                    dependencies=[ws_device_dep],
+                    tags=[f"plugin:{ext_plugin_id}"],
+                )
 
     @app.exception_handler(SettingsWriteError)
     async def settings_write_failed(request: Request, error: SettingsWriteError):

@@ -282,4 +282,12 @@ plugins:
         max_chunk: 4000
         split_messages: true
         split_max_segments: 3
+    stackchan:
+      enabled: false
+      trusted: true
+      config:
+        command_timeout_seconds: 5
+        sync_thinking_state: true
+        max_event_history: 200
+        heartbeat_timeout_seconds: 75
   mcp: {}

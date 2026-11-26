@@ -261,6 +261,16 @@ class WebHostProxy:
         cookie = request.cookies.get(DEVICE_COOKIE, "")
         return hashlib.sha256((auth + "\0" + cookie).encode("utf-8")).hexdigest()
 
+    def device_ok(self, connection) -> bool:
+        """检查当前 HTTP/WS 连接是否满足宿主设备门禁（含主机冻结状态）。"""
+        self._require_web()
+        from web.settings import DEVICE_COOKIE
+
+        settings = self._require_settings()
+        if not settings.requires_device:
+            return True
+        return settings.valid_device(connection.cookies.get(DEVICE_COOKIE)) is not None
+
     def make_session_guard(self, request) -> Callable[[], bool]:
         """构造实时守卫闭包，确保主密码或设备绑定失效后立即吊销端侧授权。"""
         self._require_web()
