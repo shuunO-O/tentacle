@@ -101,7 +101,11 @@ def test_tentacle_sh_exposes_device_cli_and_deploy_whitelist():
         assert release_package.runtime_name(rel), f"not release_package.runtime_name: {rel}"
         assert release_package.package_name(rel), f"not release_package.package_name: {rel}"
 
-    script_text = (Path(__file__).resolve().parent.parent / "scripts" / "tentacle.sh").read_text(encoding="utf-8")
+    script_bytes = (Path(__file__).resolve().parent.parent / "scripts" / "tentacle.sh").read_bytes()
+    assert b"\r\n" not in script_bytes, "scripts/tentacle.sh 必须使用 LF 换行"
+    script_text = script_bytes.decode("utf-8")
     assert "tentacle device <gen-code|status|lockout|unlock|deny-new|allow-new>" in script_text
     assert "    device)\n" in script_text
+    assert "$app_root/current/scripts/device_token.py" in script_text
+    assert "$app_root/current/scripts/browser_neko.py" in script_text
     assert 'sudo -u "$app_user" env "TENTACLE_HOME=$app_home"' in script_text

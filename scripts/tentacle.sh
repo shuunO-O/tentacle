@@ -108,9 +108,12 @@ print(h["production"])
             app_user=$(printf '%s\n' "$host_meta" | sed -n '1p')
             app_home=$(printf '%s\n' "$host_meta" | sed -n '2p')
             app_root=$(printf '%s\n' "$host_meta" | sed -n '3p')
-            if [ -f "$app_root/scripts/device_token.py" ]; then
-                helper="$app_root/scripts/device_token.py"
-            fi
+            for cand in "$app_root/current/scripts/device_token.py" "$app_root/scripts/device_token.py"; do
+                if [ -f "$cand" ]; then
+                    helper="$cand"
+                    break
+                fi
+            done
         else
             for cand in "${TENTACLE_DEVICE_HELPER:-}" "$script_dir/device_token.py" /opt/tentacle/current/scripts/device_token.py; do
                 if [ -n "$cand" ] && [ -f "$cand" ]; then
@@ -145,8 +148,25 @@ print(h["production"])
         ;;
     browser)
         script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+        status_root=/usr/local/share/tentacle
+        updater_dir=/usr/local/libexec/tentacle-update
+        app_root=""
+        if [ -f "$status_root/host.json" ]; then
+            app_root=$(/usr/bin/python3 -E -s -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[2])
+import update_runtime as rt
+print(rt.host_config(Path(sys.argv[1]))["production"])
+' "$status_root" "$updater_dir" 2>/dev/null || true)
+        fi
         helper=""
-        for cand in "${TENTACLE_BROWSER_HELPER:-}" "$script_dir/browser_neko.py" /opt/tentacle/current/scripts/browser_neko.py; do
+        for cand in \
+            "${TENTACLE_BROWSER_HELPER:-}" \
+            "${app_root:+$app_root/current/scripts/browser_neko.py}" \
+            "${app_root:+$app_root/scripts/browser_neko.py}" \
+            "$script_dir/browser_neko.py" \
+            /opt/tentacle/current/scripts/browser_neko.py; do
             if [ -n "$cand" ] && [ -f "$cand" ]; then
                 helper="$cand"
                 break
