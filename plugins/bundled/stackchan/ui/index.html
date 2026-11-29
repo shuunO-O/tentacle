@@ -2273,18 +2273,9 @@
             }
           }
         }
-      } else if (sim.thinking) {
-        const head = (now * 0.008) % 12;
-        frame = Array.from({ length: 12 }, (_, i) => {
-          let d = Math.abs(i - head);
-          if (d > 6) d = 12 - d;
-          const g = Math.max(0.08, 1 - d * 0.32);
-          return [Math.round(217 * g), Math.round(135 * g), Math.round(95 * g)];
-        });
-        sim.ledCurRgb = frame;
       }
 
-      const scale = sim.ledPlaying ? (sim.ledBrightness / 100) : (sim.thinking ? 0.85 : 0);
+      const scale = sim.ledPlaying ? (sim.ledBrightness / 100) : 0;
       let sumR = 0, sumG = 0, sumB = 0;
       let lR = 0, lG = 0, lB = 0, rR = 0, rG = 0, rB = 0;
       for (let i = 0; i < 12; i++) {
