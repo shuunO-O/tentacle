@@ -1,8 +1,9 @@
-"""内置 StackChan 桌面机器人插件：注册 5 个控制工具、思考态联动 Hook、REST 管理路由与硬件 WebSocket 端点。"""
+"""内置 StackChan 桌面机器人插件：注册 6 个控制与视觉工具、思考态联动 Hook、REST 管理路由与硬件 WebSocket 端点。"""
 
 from __future__ import annotations
 
 import asyncio
+import base64
 from contextlib import suppress
 import json
 import logging
@@ -17,6 +18,7 @@ from .service import (
     StackChanService,
     VALID_HEAD_PRESETS,
     VALID_MOODS,
+    VALID_PHOTO_RESOLUTIONS,
 )
 
 logger = logging.getLogger(__name__)
@@ -65,6 +67,12 @@ class RunLedScriptBody(BaseModel):
     brightness: int | None = None
     loop: int | None = None
     duration_ms: int = 0
+    device_id: str | None = None
+
+
+class TakePhotoBody(BaseModel):
+    resolution: str = "vga"
+    quality: int = 75
     device_id: str | None = None
 
 
@@ -175,6 +183,27 @@ def _build_http_router(service: StackChanService) -> APIRouter:
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+
+    @router.post("/control/take-photo")
+    async def control_take_photo(body: TakePhotoBody):
+        try:
+            res, jpg_bytes = await service.take_photo(
+                resolution=body.resolution,
+                quality=body.quality,
+                device_id=body.device_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        if jpg_bytes is not None:
+            res = {
+                **res,
+                "data_url": "data:image/jpeg;base64," + base64.b64encode(jpg_bytes).decode("ascii"),
+            }
+        return res
+
+    @router.get("/photo/latest")
+    async def get_latest_photo():
+        return service.get_latest_photo()
 
     @router.get("/events")
     async def list_events(limit: int = 30, device_id: str | None = None):
@@ -337,6 +366,39 @@ def setup(ctx) -> None:
             ensure_ascii=False,
         )
 
+    async def take_photo_tool(args: dict[str, Any]) -> str | list[dict[str, Any]]:
+        try:
+            res, jpg_bytes = await service.take_photo(
+                resolution=str(args.get("resolution") or "vga"),
+                quality=args.get("quality", 75),
+            )
+        except ValueError as exc:
+            return json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False)
+        if jpg_bytes is None:
+            return json.dumps(res, ensure_ascii=False)
+        try:
+            uploaded = await ctx.files.upload_image(
+                jpg_bytes,
+                filename=f"stackchan_{int(time.time())}.jpg",
+            )
+        except Exception as exc:
+            logger.warning("[stackchan] 保存拍照附件失败: %s", exc)
+            return json.dumps(
+                {**res, "warning": f"照片已拍摄，但写入附件失败: {exc}"},
+                ensure_ascii=False,
+            )
+        image_block: dict[str, Any] = {
+            "type": "image",
+            "local_id": uploaded["local_id"],
+            "mime": uploaded["mime"],
+        }
+        if uploaded.get("file_id"):
+            image_block["file_id"] = uploaded["file_id"]
+        return [
+            {"type": "text", "text": json.dumps(res, ensure_ascii=False)},
+            image_block,
+        ]
+
     ctx.register_tool(
         name="move_head",
         description=(
@@ -453,6 +515,31 @@ def setup(ctx) -> None:
             },
         },
         func=get_status_tool,
+    )
+
+    ctx.register_tool(
+        name="take_photo",
+        description=(
+            "控制 StackChan 正面 0.3MP 摄像头（GC0308）按需拍摄一张照片并返回图像供视觉查看。"
+            "支持 qvga (320x240) 与 vga (640x480，默认)。设备离线或处于低电量模式时诚实返回 offline/error。"
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "resolution": {
+                    "type": "string",
+                    "enum": sorted(VALID_PHOTO_RESOLUTIONS),
+                    "description": "分辨率：vga (640x480，默认) 或 qvga (320x240)",
+                },
+                "quality": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 95,
+                    "description": "JPEG 压缩质量 15~95，默认 75",
+                },
+            },
+        },
+        func=take_photo_tool,
     )
 
     if sync_thinking:

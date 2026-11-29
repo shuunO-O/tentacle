@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from pathlib import Path
 import threading
@@ -160,6 +161,7 @@ async def test_stackchan_tools_offline_and_led_crud(tmp_path):
             "p_stackchan__led",
             "p_stackchan__show_text",
             "p_stackchan__get_status",
+            "p_stackchan__take_photo",
         }
         assert expected_tools.issubset(set(reg._tools))
         assert "/api/plugins/ext/stackchan/ws" in st.routes
@@ -172,6 +174,8 @@ async def test_stackchan_tools_offline_and_led_crud(tmp_path):
         assert expr_res["status"] == "offline"
         txt_res = json.loads(await reg.execute("p_stackchan__show_text", {"text": "你好"}))
         assert txt_res["status"] == "offline"
+        photo_res = json.loads(await reg.execute("p_stackchan__take_photo", {"resolution": "qvga"}))
+        assert photo_res["status"] == "offline"
 
         # LED 脚本创建、查询与缺失报错
         created = json.loads(await reg.execute("p_stackchan__led", {
@@ -366,6 +370,12 @@ def test_stackchan_ws_end_to_end_auth_commands_hooks_and_revocation(tmp_path):
                         headers=admin_headers,
                     )
                     results["text"] = r3.json()
+                    r4 = client.post(
+                        "/api/plugins/ext/stackchan/control/take-photo",
+                        json={"resolution": "qvga", "quality": 70},
+                        headers=admin_headers,
+                    )
+                    results["photo"] = r4.json()
 
                 t = threading.Thread(target=_call_controls, daemon=True)
                 t.start()
@@ -387,10 +397,44 @@ def test_stackchan_ws_end_to_end_auth_commands_hooks_and_revocation(tmp_path):
                 assert cmd3["params"]["text"] == "早安！"
                 ws.send_json({"type": "ack", "id": cmd3["id"], "status": "executed"})
 
+                cmd4 = ws.receive_json()
+                assert cmd4["type"] == "cmd" and cmd4["action"] == "take_photo"
+                assert cmd4["params"]["resolution"] == "qvga"
+                fake_jpg = b"\xff\xd8\xff\xe0MOCK_STACKCHAN_JPEG\xff\xd9"
+                ws.send_json({
+                    "type": "photo_chunk",
+                    "id": cmd4["id"],
+                    "seq": 0,
+                    "total": 2,
+                    "width": 320,
+                    "height": 240,
+                    "mime": "image/jpeg",
+                    "data": base64.b64encode(fake_jpg[:10]).decode("ascii"),
+                })
+                ws.send_json({
+                    "type": "photo_chunk",
+                    "id": cmd4["id"],
+                    "seq": 1,
+                    "total": 2,
+                    "width": 320,
+                    "height": 240,
+                    "mime": "image/jpeg",
+                    "data": base64.b64encode(fake_jpg[10:]).decode("ascii"),
+                })
+                ws.send_json({"type": "ack", "id": cmd4["id"], "status": "executed"})
+
                 t.join(timeout=5)
                 assert results["move"]["status"] == "executed"
                 assert results["led"]["status"] == "executed"
                 assert results["text"]["status"] == "executed"
+                assert results["photo"]["status"] == "executed"
+                assert results["photo"]["width"] == 320
+                assert results["photo"]["bytes"] == len(fake_jpg)
+                assert results["photo"]["data_url"].startswith("data:image/jpeg;base64,")
+
+                latest = client.get("/api/plugins/ext/stackchan/photo/latest", headers=admin_headers).json()
+                assert latest["has_photo"] is True
+                assert latest["bytes"] == len(fake_jpg)
 
                 # 查询状态包含遥测、事件与脚本
                 st_resp = client.get("/api/plugins/ext/stackchan/status", headers=admin_headers).json()

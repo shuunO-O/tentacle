@@ -1,13 +1,14 @@
 id: stackchan
 name: StackChan 桌面机器人
 version: "1.0.0"
-description: 接入 M5Stack StackChan（ESP32-S3）实体桌面终端：云端 WSS 长期在线、舵机/表情/屏幕短文字/可编程 LED 脚本控制、触摸与环境传感事件上报。
+description: 接入 M5Stack StackChan（ESP32-S3）实体桌面终端：云端 WSS 长期在线、舵机/表情/屏幕短文字/可编程 LED 脚本控制、按需拍照视觉感知与物理传感事件上报。
 author: tentacle
 entrypoint: plugin.py:setup
 permissions:
   - tools:register
   - hooks:observe
   - fs:plugin_data
+  - fs:workspace_write
   - web:routes
   - web:ui
 ui:

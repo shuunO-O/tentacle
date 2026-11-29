@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections import deque
 from contextlib import suppress
 from copy import deepcopy
@@ -42,6 +43,9 @@ VALID_MOODS = frozenset({
     "thinking",
 })
 VALID_HEAD_PRESETS = frozenset({"center", "nod", "shake", "tilt_head", "look_around"})
+VALID_PHOTO_RESOLUTIONS = frozenset({"qvga", "vga"})
+MAX_PHOTO_BYTES = 512 * 1024
+MAX_PHOTO_CHUNKS = 128
 
 
 def _hash_secret(secret: str) -> str:
@@ -59,6 +63,7 @@ class _LiveConnection:
         self.capabilities: list[str] = []
         self.telemetry: dict[str, Any] = {}
         self.pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        self.photo_buffers: dict[str, dict[str, Any]] = {}
         self._send_lock = asyncio.Lock()
 
     async def send_json(self, payload: dict[str, Any]) -> None:
@@ -71,6 +76,7 @@ class _LiveConnection:
             if not fut.done():
                 fut.set_result({"status": "offline", "error": reason})
         self.pending.clear()
+        self.photo_buffers.clear()
 
 
 class StackChanService:
@@ -91,6 +97,8 @@ class StackChanService:
         self.max_event_history = max(20, int(max_event_history))
         self._connections: dict[str, _LiveConnection] = {}
         self._recent_events: deque[dict[str, Any]] = deque(maxlen=min(self.max_event_history, 200))
+        self._latest_photo_bytes: bytes | None = None
+        self._latest_photo_meta: dict[str, Any] | None = None
         self._init_db()
         self._load_recent_events()
 
@@ -328,6 +336,46 @@ class StackChanService:
             )
             return
 
+        if msg_type == "photo_chunk":
+            cmd_id = str(msg.get("id") or "")
+            if not cmd_id or cmd_id not in conn.pending:
+                return
+            try:
+                seq = int(msg.get("seq"))
+                total = int(msg.get("total"))
+            except (TypeError, ValueError):
+                return
+            if total <= 0 or total > MAX_PHOTO_CHUNKS or not (0 <= seq < total):
+                return
+            raw_b64 = msg.get("data")
+            if not isinstance(raw_b64, str) or not raw_b64:
+                return
+            try:
+                chunk_bytes = base64.b64decode(raw_b64, validate=True)
+            except Exception:
+                return
+            buf = conn.photo_buffers.get(cmd_id)
+            if buf is None:
+                buf = {
+                    "total": total,
+                    "width": int(msg.get("width") or 0),
+                    "height": int(msg.get("height") or 0),
+                    "mime": str(msg.get("mime") or "image/jpeg")[:32],
+                    "chunks": {},
+                    "size": 0,
+                }
+                conn.photo_buffers[cmd_id] = buf
+            if buf["total"] != total:
+                return
+            prev = buf["chunks"].get(seq)
+            next_size = buf["size"] - (len(prev) if prev is not None else 0) + len(chunk_bytes)
+            if next_size > MAX_PHOTO_BYTES:
+                conn.photo_buffers.pop(cmd_id, None)
+                return
+            buf["chunks"][seq] = chunk_bytes
+            buf["size"] = next_size
+            return
+
         if msg_type == "ack":
             cmd_id = str(msg.get("id") or "")
             status = str(msg.get("status") or "executed").strip().lower()
@@ -341,6 +389,7 @@ class StackChanService:
                     "telemetry",
                     {"device_id": conn.device_id, "telemetry": deepcopy(conn.telemetry)},
                 )
+            photo_buf = conn.photo_buffers.pop(cmd_id, None)
             fut = conn.pending.pop(cmd_id, None)
             if fut is not None and not fut.done():
                 result: dict[str, Any] = {
@@ -351,6 +400,8 @@ class StackChanService:
                     result["detail"] = detail
                 if isinstance(state_update, dict):
                     result["state"] = deepcopy(state_update)
+                if photo_buf is not None:
+                    result["_photo_buf"] = photo_buf
                 fut.set_result(result)
             return
 
@@ -639,6 +690,7 @@ class StackChanService:
             res = await asyncio.wait_for(fut, timeout=wait_sec)
         except TimeoutError:
             conn.pending.pop(cmd_id, None)
+            conn.photo_buffers.pop(cmd_id, None)
             return {
                 "status": "timeout",
                 "device_id": conn.device_id,
@@ -781,6 +833,90 @@ class StackChanService:
             res["script"] = script["name"]
         return res
 
+    async def take_photo(
+        self,
+        *,
+        resolution: str = "vga",
+        quality: int = 75,
+        device_id: str | None = None,
+    ) -> tuple[dict[str, Any], bytes | None]:
+        clean_res = str(resolution or "vga").strip().lower()
+        if clean_res not in VALID_PHOTO_RESOLUTIONS:
+            raise ValueError(f"不支持的 resolution: {resolution!r}（可选: qvga, vga）")
+        if isinstance(quality, bool) or not isinstance(quality, (int, float)):
+            raise ValueError("quality 必须为 15~95 的整数")
+        q_val = int(round(float(quality)))
+        if not (15 <= q_val <= 95):
+            raise ValueError("quality 须在 15 ~ 95 之间")
+
+        res = await self.send_command(
+            "take_photo",
+            {"resolution": clean_res, "quality": q_val},
+            device_id=device_id,
+            timeout=max(self.command_timeout, 15.0),
+        )
+        photo_buf = res.pop("_photo_buf", None)
+        if res.get("status") != "executed":
+            return res, None
+
+        if not isinstance(photo_buf, dict):
+            return {
+                "status": "error",
+                "device_id": res.get("device_id"),
+                "error": "设备返回已执行但未上传照片数据",
+            }, None
+
+        total = int(photo_buf.get("total") or 0)
+        chunks = photo_buf.get("chunks") or {}
+        if total <= 0 or any(i not in chunks for i in range(total)):
+            return {
+                "status": "error",
+                "device_id": res.get("device_id"),
+                "error": f"照片分片不完整（收到 {len(chunks)}/{total} 片）",
+            }, None
+
+        jpg_bytes = b"".join(chunks[i] for i in range(total))
+        if len(jpg_bytes) < 4 or not jpg_bytes.startswith(b"\xff\xd8"):
+            return {
+                "status": "error",
+                "device_id": res.get("device_id"),
+                "error": "照片 JPEG 数据校验失败",
+            }, None
+
+        now = time.time()
+        meta = {
+            "device_id": res.get("device_id"),
+            "width": int(photo_buf.get("width") or 0),
+            "height": int(photo_buf.get("height") or 0),
+            "mime": "image/jpeg",
+            "bytes": len(jpg_bytes),
+            "resolution": clean_res,
+            "captured_at": now,
+        }
+        self._latest_photo_bytes = jpg_bytes
+        self._latest_photo_meta = dict(meta)
+
+        data_url = "data:image/jpeg;base64," + base64.b64encode(jpg_bytes).decode("ascii")
+        await self._push_ui("photo_captured", {**meta, "data_url": data_url})
+
+        out = {
+            "status": "executed",
+            **meta,
+        }
+        if isinstance(res.get("state"), dict):
+            out["state"] = res["state"]
+        return out, jpg_bytes
+
+    def get_latest_photo(self) -> dict[str, Any]:
+        if self._latest_photo_bytes is None or self._latest_photo_meta is None:
+            return {"has_photo": False}
+        data_url = "data:image/jpeg;base64," + base64.b64encode(self._latest_photo_bytes).decode("ascii")
+        return {
+            "has_photo": True,
+            **deepcopy(self._latest_photo_meta),
+            "data_url": data_url,
+        }
+
     async def notify_host_state(self, state: str, *, platform: str = "") -> None:
         await self._push_ui("host_state", {"state": state, "platform": platform})
         if not self._connections:
@@ -806,6 +942,7 @@ class StackChanService:
             "primary_device": primary,
             "devices": devices,
             "led_scripts": self.list_led_scripts(include_steps=include_script_steps),
+            "latest_photo": deepcopy(self._latest_photo_meta) if self._latest_photo_meta else None,
         }
         if include_events:
             clamped = max(1, min(int(event_limit), 50))

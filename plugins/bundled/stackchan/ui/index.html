@@ -351,15 +351,15 @@
     }
     [data-theme="light"] .stage-caption .chip { background: rgba(255, 255, 255, 0.78); }
 
-    /* ── PURE CSS 3D STACKCHAN K151 MODEL ──────────────────────── */
+    /* ── PURE CSS 3D STACKCHAN K151 MODEL (1:1 REAL HARDWARE) ──── */
     .scene {
-      width: 260px;
-      height: 260px;
-      perspective: 880px;
+      width: 280px;
+      height: 270px;
+      perspective: 920px;
       display: flex;
       align-items: center;
       justify-content: center;
-      transform: translateY(10px);
+      transform: translateY(14px);
     }
     .camera-rig {
       position: relative;
@@ -369,38 +369,32 @@
       will-change: transform;
     }
 
-    /* Floor shadow & dynamic LED floor ambient glow */
+    /* Floor shadow & dynamic LED floor ambient glow (desk at Y = +92px) */
     .desk-shadow {
       position: absolute;
-      width: 184px;
-      height: 184px;
-      left: -92px;
-      top: -92px;
+      width: 210px;
+      height: 196px;
+      left: -105px;
+      top: -98px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.16) 46%, transparent 72%);
-      transform: translateY(82px) rotateX(90deg);
+      background: radial-gradient(circle, rgba(0, 0, 0, 0.48) 0%, rgba(0, 0, 0, 0.18) 46%, transparent 72%);
+      transform: translateY(92px) rotateX(90deg);
       pointer-events: none;
     }
     .desk-glow {
       position: absolute;
-      width: 250px;
-      height: 250px;
-      left: -125px;
-      top: -125px;
+      width: 260px;
+      height: 260px;
+      left: -130px;
+      top: -130px;
       border-radius: 50%;
-      transform: translateY(81px) rotateX(90deg);
+      transform: translateY(91px) rotateX(90deg);
       opacity: 0;
       transition: opacity 0.25s ease;
       pointer-events: none;
       filter: blur(18px);
     }
 
-    /* Weighted dark charcoal base (fixed on desk) */
-    .sc-base {
-      position: absolute;
-      transform-style: preserve-3d;
-      transform: translateY(74px);
-    }
     .box {
       position: absolute;
       transform-style: preserve-3d;
@@ -410,165 +404,537 @@
       backface-visibility: hidden;
     }
 
-    /* Base cuboid: 116w x 26h x 104d (top at Y = +61) */
-    .base-body > .f.front  { width: 116px; height: 26px; left: -58px; top: -13px; transform: translateZ(52px);  background: linear-gradient(180deg, #322e2b, #23201d); border: 1px solid rgba(255,255,255,0.06); }
-    .base-body > .f.back   { width: 116px; height: 26px; left: -58px; top: -13px; transform: rotateY(180deg) translateZ(52px); background: linear-gradient(180deg, #272320, #1b1815); }
-    .base-body > .f.left   { width: 104px; height: 26px; left: -52px; top: -13px; transform: rotateY(-90deg) translateZ(58px); background: linear-gradient(180deg, #2b2724, #1e1b18); }
-    .base-body > .f.right  { width: 104px; height: 26px; left: -52px; top: -13px; transform: rotateY(90deg) translateZ(58px);  background: linear-gradient(180deg, #25221f, #191614); }
-    .base-body > .f.top    { width: 116px; height: 104px; left: -58px; top: -52px; transform: rotateX(90deg) translateZ(13px); background: radial-gradient(circle at 50% 45%, #3d3834, #282421); }
-    .base-body > .f.bottom { width: 116px; height: 104px; left: -58px; top: -52px; transform: rotateX(-90deg) translateZ(13px); background: #141210; }
-
-    /* Front base notch detail (signature K151 look) */
+    /* Fixed graphite-gray base: 148w x 26h x 126d, bottom flush on desk (Y = +92, top = +66) */
+    .sc-base {
+      position: absolute;
+      transform-style: preserve-3d;
+      transform: translateY(79px);
+    }
+    .base-body > .f.front  {
+      width: 148px; height: 26px; left: -74px; top: -13px;
+      transform: translateZ(63px);
+      background: linear-gradient(180deg, #64686d 0%, #4b4f54 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+    }
+    .base-body > .f.back {
+      width: 148px; height: 26px; left: -74px; top: -13px;
+      transform: rotateY(180deg) translateZ(63px);
+      background: linear-gradient(180deg, #565a5f 0%, #3f4348 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .base-body > .f.left {
+      width: 126px; height: 26px; left: -63px; top: -13px;
+      transform: rotateY(-90deg) translateZ(74px);
+      background: linear-gradient(180deg, #5c6065 0%, #45494e 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .base-body > .f.right {
+      width: 126px; height: 26px; left: -63px; top: -13px;
+      transform: rotateY(90deg) translateZ(74px);
+      background: linear-gradient(180deg, #54585d 0%, #3e4247 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .base-body > .f.top {
+      width: 148px; height: 126px; left: -74px; top: -63px;
+      transform: rotateX(90deg) translateZ(13px);
+      background: linear-gradient(180deg, #6e7278 0%, #585c61 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .base-body > .f.bottom {
+      width: 148px; height: 126px; left: -74px; top: -63px;
+      transform: rotateX(-90deg) translateZ(13px);
+      background: linear-gradient(180deg, #52565b, #43474c);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .base-pad {
+      position: absolute;
+      top: 22px;
+      bottom: 24px;
+      width: 11px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #17191c, #0c0d0f);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.08);
+    }
+    .base-pad.l { left: 10px; }
+    .base-pad.r { right: 10px; }
+    .base-spec-label {
+      width: 96px;
+      height: 82px;
+      border-radius: 4px;
+      background: #e6e7e5;
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      color: #202327;
+      font-family: var(--t-font-mono);
+    }
+    .base-spec-hd {
+      background: #232629;
+      color: #eef0ee;
+      font-size: 5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      padding: 2.5px 2px;
+    }
+    .base-spec-body {
+      flex: 1;
+      padding: 4px 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 5.5px;
+      line-height: 1.25;
+      color: #2a2e33;
+    }
+    .base-spec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .base-spec-chip {
+      padding: 1px 3px;
+      border-radius: 2px;
+      background: #b92c27;
+      color: #fff;
+      font-weight: 700;
+      font-size: 5px;
+    }
+    .base-bottom-m5 {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--t-font-sans);
+      font-size: 10px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.25);
+      letter-spacing: -0.04em;
+    }
+    /* Signature front/back U-notch & 4 corner mounting holes on K151 base */
     .base-notch {
       position: absolute;
       left: 50%;
       bottom: 0;
       width: 24px;
-      height: 15px;
+      height: 18px;
       transform: translateX(-50%);
-      background: #141210;
-      border-radius: 5px 5px 0 0;
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+      background: linear-gradient(180deg, #272a2e, #191b1e);
+      border-radius: 6px 6px 0 0;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78);
+    }
+    .base-usb {
+      position: absolute;
+      left: 50%;
+      top: 5px;
+      width: 14px;
+      height: 6px;
+      transform: translateX(-50%);
+      border-radius: 3px;
+      background: #0d0e10;
+      border: 1px solid #6c7075;
+    }
+    .base-hole {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 45% 42%, #1e2124 0%, #2c3035 58%, #484c52 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .base-hole.fl { left: 16px; bottom: 14px; }
+    .base-hole.fr { right: 16px; bottom: 14px; }
+    .base-hole.bl { left: 16px; top: 14px; }
+    .base-hole.br { right: 16px; top: 14px; }
+    .base-turntable-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 96px;
+      height: 96px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, #c9cccb 0%, #b5b9b8 62%, #4a4e53 66%, #393c40 100%);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
-    /* Pan turntable rests flush on top of base (Y = +61) */
+    /* Rotating Pan Assembly: origin flush on top of base (Y = +66) */
     .sc-pan {
       position: absolute;
       transform-style: preserve-3d;
-      transform: translateY(61px);
+      transform: translateY(66px);
       will-change: transform;
     }
 
-    /* Forward-seated neck pedestal: 54w x 44h x 22d (Y = -44..0, Z = -1..+21) — mathematically clear of head at all 5°..85° */
-    .neck-body {
-      transform: translate3d(0, -22px, 10px);
+    /* Inner servo tower seated on pan turntable: 98w x 70h x 66d (Y = -70..0, Z = -33..+33)
+       Radius from pitch axle (0,-58,-6) is <= 36px — mathematically guaranteed inside head shell at all 5°..85° */
+    .inner-tower {
+      transform: translate3d(0, -35px, 0);
     }
-    .neck-body > .f.front  { width: 54px; height: 44px; left: -27px; top: -22px; transform: translateZ(11px);  background: linear-gradient(180deg, #c6c0b5, #aca599); }
-    .neck-body > .f.back   { width: 54px; height: 44px; left: -27px; top: -22px; transform: rotateY(180deg) translateZ(11px); background: #9c9589; }
-    .neck-body > .f.left   { width: 22px; height: 44px; left: -11px; top: -22px; transform: rotateY(-90deg) translateZ(27px); background: #b4ada2; }
-    .neck-body > .f.right  { width: 22px; height: 44px; left: -11px; top: -22px; transform: rotateY(90deg) translateZ(27px);  background: #a39c91; }
-    .neck-body > .f.top    { width: 54px; height: 22px; left: -27px; top: -11px; transform: rotateX(90deg) translateZ(22px); background: #ccc6bc; }
-    .neck-body > .f.bottom { width: 54px; height: 22px; left: -27px; top: -11px; transform: rotateX(-90deg) translateZ(22px); background: #7f796f; }
-
-    /* Servo gimbal hinge drum at pivot center (Y = -48, Z = 0): bridges neck and head cleanly */
-    .hinge-body {
-      transform: translate3d(0, -48px, 0);
+    .inner-tower > .f.front {
+      width: 98px; height: 70px; left: -49px; top: -35px;
+      transform: translateZ(33px);
+      background: linear-gradient(180deg, #4b4f54, #373a3e);
     }
-    .hinge-body > .f.front  { width: 62px; height: 18px; left: -31px; top: -9px; transform: translateZ(9px);  background: linear-gradient(180deg, #4b453e, #2f2b27); }
-    .hinge-body > .f.back   { width: 62px; height: 18px; left: -31px; top: -9px; transform: rotateY(180deg) translateZ(9px); background: #292521; }
-    .hinge-body > .f.left   { width: 18px; height: 18px; left: -9px;  top: -9px; transform: rotateY(-90deg) translateZ(31px); background: radial-gradient(circle, #5e574e 35%, #2f2b27 100%); border-radius: 50%; }
-    .hinge-body > .f.right  { width: 18px; height: 18px; left: -9px;  top: -9px; transform: rotateY(90deg) translateZ(31px);  background: radial-gradient(circle, #544d45 35%, #282420 100%); border-radius: 50%; }
-    .hinge-body > .f.top    { width: 62px; height: 18px; left: -31px; top: -9px; transform: rotateX(90deg) translateZ(9px); background: #4a443d; }
-    .hinge-body > .f.bottom { width: 62px; height: 18px; left: -31px; top: -9px; transform: rotateX(-90deg) translateZ(9px); background: #221f1c; }
+    .inner-tower > .f.back {
+      width: 98px; height: 70px; left: -49px; top: -35px;
+      transform: rotateY(180deg) translateZ(33px);
+      background: linear-gradient(180deg, #d0d2d0 0%, #bec1bf 100%);
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 7px 6px 7px;
+    }
+    .inner-tower > .f.left {
+      width: 66px; height: 70px; left: -33px; top: -35px;
+      transform: rotateY(-90deg) translateZ(49px);
+      background: linear-gradient(180deg, #464a4f, #35383c);
+    }
+    .inner-tower > .f.right {
+      width: 66px; height: 70px; left: -33px; top: -35px;
+      transform: rotateY(90deg) translateZ(49px);
+      background: linear-gradient(180deg, #3f4348, #2f3236);
+    }
+    .inner-tower > .f.top {
+      width: 98px; height: 66px; left: -49px; top: -33px;
+      transform: rotateX(90deg) translateZ(35px);
+      background: linear-gradient(180deg, #272a2e, #1d1f22);
+    }
+    .inner-tower > .f.bottom {
+      width: 98px; height: 66px; left: -49px; top: -33px;
+      transform: rotateX(-90deg) translateZ(35px);
+      background: #232629;
+    }
+    /* Real K151 back armor plate, screws & red status LED inside open back */
+    .tower-servo-cap {
+      width: 100%;
+      height: 12px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #1b1d20 0%, #35393e 55%, #464a4f 100%);
+    }
+    .tower-armor {
+      width: 82%;
+      height: 36px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #565a5f 0%, #43474c 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+      position: relative;
+    }
+    .tower-armor::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 2px;
+      width: 22px;
+      height: 4px;
+      transform: translateX(-50%);
+      border-radius: 2px;
+      background: #2589d8;
+    }
+    .tower-footer {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+    }
+    .screw {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #7f8489 25%, #d6dad8 60%, #63676c 100%);
+      box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.7);
+    }
+    .power-led {
+      width: 5px;
+      height: 7px;
+      border-radius: 2px;
+      background: #ff4526;
+      box-shadow: 0 0 6px #ff4526, 0 0 12px rgba(255, 69, 38, 0.75);
+    }
 
-    /* Tilt pivot centered on hinge axle (Y = -48, Z = 0) */
+    /* Horizontal Pitch Axle spanning inside helmet walls at (0, -58, -6) */
+    .axle-bar {
+      transform: translate3d(0, -58px, -6px);
+    }
+    .axle-bar > .f.front  { width: 132px; height: 14px; left: -66px; top: -7px; transform: translateZ(7px); background: #26292d; }
+    .axle-bar > .f.back   { width: 132px; height: 14px; left: -66px; top: -7px; transform: rotateY(180deg) translateZ(7px); background: #1e2024; }
+    .axle-bar > .f.top    { width: 132px; height: 14px; left: -66px; top: -7px; transform: rotateX(90deg) translateZ(7px); background: #363a3f; }
+    .axle-bar > .f.bottom { width: 132px; height: 14px; left: -66px; top: -7px; transform: rotateX(-90deg) translateZ(7px); background: #191b1e; }
+    .axle-bar > .f.left   { width: 14px; height: 14px; left: -7px; top: -7px; transform: rotateY(-90deg) translateZ(66px); background: radial-gradient(circle, #c89d3c 32%, #44484d 72%); border-radius: 50%; }
+    .axle-bar > .f.right  { width: 14px; height: 14px; left: -7px; top: -7px; transform: rotateY(90deg) translateZ(66px); background: radial-gradient(circle, #a8adb2 35%, #44484d 75%); border-radius: 50%; }
+
+    /* Tilt pivot centered on internal pitch axle: (0, -58, -6) relative to .sc-pan */
     .sc-tilt {
       position: absolute;
       transform-style: preserve-3d;
-      transform: translate3d(0, -48px, 0);
+      transform: translate3d(0, -58px, -6px);
       will-change: transform;
     }
 
-    /* StackChan head cube: 136w x 124h x 88d, bottom tangent to hinge drum (y = -10) -> zero clip 5°..85° */
+    /* StackChan K151 U-shell helmet: 138w x 130h x 132d, offset (0, -14, +12) from internal axle.
+       Bottom-back 24px chamfer + open back shroud wraps cleanly over inner servo tower from 5° to 85°. */
     .head-body {
-      transform: translate3d(0, -72px, 0);
+      transform: translate3d(0, -14px, 12px);
     }
     .head-body > .f {
       border-radius: 0;
     }
     .head-body > .f.front {
-      width: 136px; height: 124px; left: -68px; top: -62px;
-      transform: translateZ(44px);
-      background: linear-gradient(160deg, #ded9d0 0%, #ccc6bc 100%);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.12);
+      width: 138px; height: 130px; left: -69px; top: -65px;
+      transform: translateZ(66px);
+      background: linear-gradient(160deg, #dcdfdd 0%, #c8ccc9 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), inset 0 -2px 4px rgba(0, 0, 0, 0.14);
       padding: 8px;
       display: flex;
       flex-direction: column;
     }
+    /* Open-back helmet frame (shows real servo tower inside when orbited to back view) */
     .head-body > .f.back {
-      width: 136px; height: 124px; left: -68px; top: -62px;
-      transform: rotateY(180deg) translateZ(44px);
-      background: linear-gradient(180deg, #c6c0b5, #b4ada1);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      width: 138px; height: 130px; left: -69px; top: -65px;
+      transform: rotateY(180deg) translateZ(66px);
+      background: transparent;
+      border-top: 10px solid #c9ccca;
+      border-left: 8px solid #c1c5c2;
+      border-right: 8px solid #c1c5c2;
+      border-bottom: none;
+      box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.32);
+      pointer-events: none;
     }
-    .back-label {
-      font-family: var(--t-font-mono);
-      font-size: 9px;
-      letter-spacing: 0.12em;
-      color: #6b645a;
-      font-weight: 600;
+    /* Inner shell walls so open-back view looks solid from behind */
+    .head-body > .f.inner-left {
+      width: 132px; height: 130px; left: -66px; top: -65px;
+      transform: rotateY(90deg) translateZ(-68px);
+      background: linear-gradient(180deg, #aeb2af, #969a97);
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%);
     }
-    .usb-port {
-      width: 24px;
-      height: 8px;
-      border-radius: 4px;
-      background: #2b2723;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
-      margin-top: 22px;
+    .head-body > .f.inner-right {
+      width: 132px; height: 130px; left: -66px; top: -65px;
+      transform: rotateY(-90deg) translateZ(-68px);
+      background: linear-gradient(180deg, #b4b8b5, #9b9f9c);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 24px 100%, 0 calc(100% - 24px));
     }
+
+    /* Viewer-left side (photo 3: front CoreS3 controls on RIGHT edge, body + chamfer on LEFT) */
     .head-body > .f.left {
-      width: 88px; height: 124px; left: -44px; top: -62px;
-      transform: rotateY(-90deg) translateZ(68px);
-      background: linear-gradient(180deg, #d3cdc2, #beb7ab);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+      width: 132px; height: 130px; left: -66px; top: -65px;
+      transform: rotateY(-90deg) translateZ(69px);
+      background: linear-gradient(180deg, #d6d9d7 0%, #c2c6c3 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 24px 100%, 0 calc(100% - 24px));
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 9px;
+      flex-direction: row;
     }
+    /* Viewer-right side (photo 4: front CoreS3 speaker/M5 on LEFT edge, body + chamfer on RIGHT) */
     .head-body > .f.right {
-      width: 88px; height: 124px; left: -44px; top: -62px;
-      transform: rotateY(90deg) translateZ(68px);
-      background: linear-gradient(180deg, #cbc4b9, #b5aea2);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      width: 132px; height: 130px; left: -66px; top: -65px;
+      transform: rotateY(90deg) translateZ(69px);
+      background: linear-gradient(180deg, #cfd3d0 0%, #bbbfbc 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%);
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 9px;
+      flex-direction: row;
     }
     .head-body > .f.top {
-      width: 136px; height: 88px; left: -68px; top: -44px;
-      transform: rotateX(90deg) translateZ(62px);
-      background: linear-gradient(180deg, #eae5dc, #dad4ca);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+      width: 138px; height: 132px; left: -69px; top: -66px;
+      transform: rotateX(90deg) translateZ(65px);
+      background: linear-gradient(180deg, #e5e8e6 0%, #d4d8d5 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .top-front-strip {
+      height: 30px;
+      border-top: 1px solid rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0 18px;
+      order: 2;
+    }
+    .top-ce-sticker {
+      width: 44px;
+      height: 20px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #cfd3d0, #bfc4c1);
+      border: 1px solid rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-family: var(--t-font-mono);
+      font-size: 5.5px;
+      font-weight: 700;
+      color: #26292d;
+      letter-spacing: 0.02em;
+    }
+    .top-touch-deck {
+      flex: 1;
+      order: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 4px 14px;
+      transition: background-color 0.18s ease;
+    }
+    .top-led-edge {
+      position: absolute;
+      top: 16px;
+      bottom: 8px;
+      width: 5px;
+      border-radius: 999px;
+      background: rgba(226, 232, 238, 0.78);
+      border: 1px solid rgba(110, 118, 126, 0.24);
+      transition: background-color 0.06s linear, box-shadow 0.06s linear;
+    }
+    .top-led-edge.l { left: 4px; }
+    .top-led-edge.r { right: 4px; }
+    .top-touch-zones {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .top-ports-row {
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+    .top-grove-dark {
+      width: 24px;
+      height: 11px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #1b1d20, #2c3035);
+      border: 1px solid rgba(0, 0, 0, 0.65);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.8);
+    }
+    .top-ir-well {
+      width: 14px;
+      height: 18px;
+      border-radius: 7px 7px 2px 2px;
+      background: #c1c5c2;
+      border: 1px solid rgba(0, 0, 0, 0.16);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      cursor: pointer;
+      gap: 3px;
     }
-    .head-body > .f.top:hover .touch-zone {
-      background: rgba(217, 119, 87, 0.26);
-      border-color: rgba(217, 119, 87, 0.55);
+    .top-ir-bulb {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #4b5563, #0b0d10 70%);
+    }
+    .top-ir-rx {
+      width: 4px;
+      height: 3px;
+      border-radius: 2px;
+      background: #1a1c1f;
+    }
+    .top-grove-teal {
+      width: 24px;
+      height: 11px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #1d8da3, #136d7f);
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+    }
+    .head-body > .f.top:hover .top-touch-deck {
+      background: rgba(217, 119, 87, 0.1);
     }
     .touch-zone {
-      width: 68px;
-      height: 14px;
+      width: 60px;
+      height: 9px;
       border-radius: 999px;
-      background: rgba(120, 112, 102, 0.14);
-      border: 1px solid rgba(120, 112, 102, 0.24);
+      background: rgba(110, 114, 118, 0.07);
+      border: 1px dashed rgba(110, 114, 118, 0.18);
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
+    .head-body > .f.top:hover .touch-zone {
+      background: rgba(217, 119, 87, 0.24);
+      border-color: rgba(217, 119, 87, 0.55);
+    }
+    /* Front half bottom plate (CoreS3 chin: microSD slot + red status LED + Reset button) */
     .head-body > .f.bottom {
-      width: 136px; height: 88px; left: -68px; top: -44px;
-      transform: rotateX(-90deg) translateZ(62px);
-      background: #9f988c;
+      width: 138px; height: 96px; left: -69px; top: -66px;
+      transform: rotateX(-90deg) translateZ(65px);
+      background: linear-gradient(180deg, #cfd3d0 0%, #b5b9b6 34%, #a6aaa7 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .chin-strip {
+      height: 30px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+    .chin-sd-slot {
+      width: 26px;
+      height: 4px;
+      border-radius: 2px;
+      background: #232629;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+    }
+    .chin-led-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .chin-red-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #ff4526;
+      box-shadow: 0 0 5px #ff4526;
+    }
+    .chin-vents {
+      display: flex;
+      gap: 2px;
+    }
+    .chin-vents span {
+      width: 2.5px;
+      height: 6px;
+      border-radius: 1px;
+      background: #6c241c;
+    }
+    .chin-reset-btn {
+      width: 18px;
+      height: 11px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #e5e8e6, #c6cac7);
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7);
     }
 
     /* CoreS3 glossy black glass front bezel */
     .cores3-glass {
       position: relative;
       flex: 1;
-      background: #0d0c0b;
+      background: #0b0b0c;
       border-radius: 7px;
-      padding: 7px 7px 18px 7px;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.35);
+      padding: 10px 8px 20px 8px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.38);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -584,70 +950,181 @@
       width: 100%;
       height: 100%;
       display: block;
-      border-radius: 3px;
-      background: #070606;
+      border-radius: 2px;
+      background: #060607;
     }
     .cam-ring {
       position: absolute;
       bottom: 4px;
       left: 50%;
       transform: translateX(-50%);
-      width: 11px;
-      height: 11px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       background: radial-gradient(circle, #1e293b 25%, #050505 62%);
       border: 1.5px solid #d97757;
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
     }
     .sensor-dot {
       position: absolute;
-      bottom: 7px;
+      bottom: 8px;
       width: 3px;
       height: 3px;
       border-radius: 50%;
-      background: #2f2c29;
+      background: #36393d;
     }
     .sensor-dot.l { left: 26px; }
     .sensor-dot.r { right: 26px; }
 
-    /* Side LED rails (6 LEDs left, 6 LEDs right) + grille */
-    .led-rail {
+    /* Side shell split: CoreS3 front rim (30px) + StackChan rear housing (102px) */
+    .side-front-rim {
+      width: 30px;
+      height: 100%;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 6px 4px;
-      border-radius: 8px;
-      background: rgba(34, 30, 26, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      position: relative;
+      flex-shrink: 0;
     }
+    .head-body > .f.left .side-front-rim { border-left: 1px solid rgba(0, 0, 0, 0.16); }
+    .head-body > .f.right .side-front-rim { border-right: 1px solid rgba(0, 0, 0, 0.16); }
+
+    .side-body-area {
+      flex: 1;
+      height: 100%;
+      position: relative;
+    }
+
+    /* CoreS3 side ports (photo 3): power button + USB-C + red Grove port */
+    .side-btn-power {
+      width: 15px;
+      height: 12px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, #dde0de, #bfc3c0);
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6);
+    }
+    .side-usbc {
+      width: 7px;
+      height: 16px;
+      border-radius: 3px;
+      background: #17191c;
+      border: 1px solid #595d62;
+    }
+    .side-grove-red {
+      width: 11px;
+      height: 19px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #b8342b, #8f221b);
+      border: 1px solid rgba(0, 0, 0, 0.4);
+      box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
+    }
+
+    /* CoreS3 speaker grille + embossed M5 logo (photo 4) */
+    .speaker-dots {
+      width: 12px;
+      height: 54px;
+      background-image: radial-gradient(circle, #383b3e 1.3px, transparent 1.6px);
+      background-size: 5px 6px;
+      opacity: 0.75;
+    }
+    .m5-emboss {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-family: var(--t-font-sans);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: rgba(105, 110, 112, 0.55);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    /* Real K151 top-edge frosted translucent LED diffuser bar (6 LEDs along top edge!) */
+    .led-rail {
+      position: absolute;
+      top: 9px;
+      height: 7px;
+      width: 66px;
+      border-radius: 999px;
+      background: rgba(235, 240, 244, 0.78);
+      border: 1px solid rgba(110, 118, 126, 0.28);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      overflow: visible;
+    }
+    .head-body > .f.left .led-rail { left: 10px; flex-direction: row-reverse; }
+    .head-body > .f.right .led-rail { right: 10px; }
     .led-dot {
-      width: 8px;
-      height: 10px;
-      border-radius: 4px;
-      background: #2b2723;
-      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.5);
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(220, 226, 232, 0.75);
       transition: background-color 0.05s linear, box-shadow 0.05s linear;
     }
-    .side-brand {
-      writing-mode: vertical-rl;
-      font-family: var(--t-font-mono);
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: #6b6359;
-      opacity: 0.8;
+
+    /* Signature 3 horizontal Technic/LEGO holes below LED bar */
+    .lego-holes {
+      position: absolute;
+      top: 26px;
+      display: flex;
+      gap: 4px;
     }
-    .side-vents {
+    .head-body > .f.left .lego-holes { left: 16px; }
+    .head-body > .f.right .lego-holes { right: 16px; }
+    .lego-holes span {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 45% 42%, #1d2023 0%, #34383c 55%, #8f9498 85%, #d6dad8 100%);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Signature vertical StackChan •_• badge next to seam */
+    .sc-sticker {
+      position: absolute;
+      top: 24px;
+      bottom: 12px;
+      width: 14px;
+      border-radius: 3px;
+      background: #f3f4f2;
+      border: 1px solid rgba(0, 0, 0, 0.18);
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
     }
-    .side-vents span {
-      display: block;
-      width: 16px;
-      height: 3px;
-      border-radius: 2px;
-      background: rgba(45, 40, 35, 0.35);
+    .head-body > .f.left .sc-sticker { right: 5px; }
+    .head-body > .f.right .sc-sticker { left: 5px; flex-direction: column-reverse; }
+    .sc-sticker-word {
+      writing-mode: vertical-rl;
+      font-family: var(--t-font-sans);
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #232629;
+      padding: 4px 0;
+    }
+    .head-body > .f.right .sc-sticker-word { transform: rotate(180deg); }
+    .sc-sticker-face {
+      width: 100%;
+      height: 24px;
+      background: #232629;
+      color: #f3f4f2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--t-font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      writing-mode: vertical-rl;
     }
 
     /* Telemetry compact strip below 3D stage */
@@ -718,6 +1195,62 @@
     .section + .section {
       padding-top: 14px;
       border-top: 1px solid var(--t-border-soft);
+    }
+
+    /* Camera capture card */
+    .photo-box {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid var(--t-border);
+      background: var(--t-bg-sidebar);
+      overflow: hidden;
+      min-height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo-box img {
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      display: none;
+      background: #0d0b0a;
+    }
+    .photo-box.has-img img { display: block; }
+    .photo-box.has-img .photo-empty { display: none; }
+    .photo-empty {
+      padding: 22px 14px;
+      font-size: 12px;
+      color: var(--t-fg-faint);
+      text-align: center;
+    }
+    .photo-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--t-fg-faint);
+      font-family: var(--t-font-mono);
+    }
+    .res-seg {
+      display: inline-flex;
+      border: 1px solid var(--t-border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--t-bg-sidebar);
+    }
+    .res-seg button {
+      border: none;
+      border-radius: 0;
+      padding: 4px 8px;
+      font-size: 11px;
+      background: transparent;
+      color: var(--t-fg-dim);
+    }
+    .res-seg button.active {
+      background: var(--t-accent-soft);
+      color: var(--t-accent);
     }
     .sec-title {
       display: flex;
@@ -923,8 +1456,9 @@
           <div class="cam-pills" id="cam-pills">
             <button class="active" data-cam="hero">3/4 视角</button>
             <button data-cam="front">正面</button>
-            <button data-cam="left">左侧灯</button>
-            <button data-cam="right">右侧灯</button>
+            <button data-cam="left">左侧</button>
+            <button data-cam="right">右侧</button>
+            <button data-cam="back">背面</button>
             <button data-cam="top">俯视</button>
           </div>
           <span class="badge accent" id="sim-mode-badge" style="display:none;">思考中</span>
@@ -935,29 +1469,57 @@
             <div class="desk-shadow" id="desk-shadow"></div>
             <div class="desk-glow" id="desk-glow"></div>
 
-            <!-- Fixed weighted base -->
+            <!-- Fixed graphite-gray K151 base -->
             <div class="sc-base">
               <div class="box base-body">
                 <div class="f front"><div class="base-notch"></div></div>
-                <div class="f back"></div>
+                <div class="f back"><div class="base-notch"><div class="base-usb"></div></div></div>
                 <div class="f left"></div>
                 <div class="f right"></div>
-                <div class="f top"></div>
-                <div class="f bottom"></div>
+                <div class="f top">
+                  <div class="base-hole fl"></div>
+                  <div class="base-hole fr"></div>
+                  <div class="base-hole bl"></div>
+                  <div class="base-hole br"></div>
+                  <div class="base-turntable-ring"></div>
+                </div>
+                <div class="f bottom">
+                  <div class="base-pad l"></div>
+                  <div class="base-pad r"></div>
+                  <div class="base-spec-label">
+                    <div class="base-spec-hd">DESIGNED BY M5STACK</div>
+                    <div class="base-spec-body">
+                      <div class="base-spec-row"><span class="base-spec-chip">ESP32-S3</span><span>CoreS3</span></div>
+                      <div class="base-spec-row"><span>2×TTL Servo</span><span>Y 90°</span></div>
+                      <div class="base-spec-row"><span>550mAh</span><span>X 360°</span></div>
+                      <div class="base-spec-row"><span>CE · FC</span><span>K151</span></div>
+                    </div>
+                  </div>
+                  <div class="base-bottom-m5">M5</div>
+                </div>
               </div>
             </div>
 
-            <!-- Rotating Pan Turntable -->
+            <!-- Rotating Pan Turntable + Internal Servo Tower -->
             <div class="sc-pan" id="sc-pan">
-              <div class="box neck-body">
+              <div class="box inner-tower">
                 <div class="f front"></div>
-                <div class="f back"></div>
+                <div class="f back">
+                  <div class="tower-servo-cap"></div>
+                  <div class="tower-armor"></div>
+                  <div class="tower-footer">
+                    <span class="screw"></span>
+                    <span class="power-led" title="底座电源指示灯"></span>
+                    <span class="screw"></span>
+                  </div>
+                </div>
                 <div class="f left"></div>
                 <div class="f right"></div>
                 <div class="f top"></div>
                 <div class="f bottom"></div>
               </div>
-              <div class="box hinge-body">
+
+              <div class="box axle-bar">
                 <div class="f front"></div>
                 <div class="f back"></div>
                 <div class="f left"></div>
@@ -966,7 +1528,7 @@
                 <div class="f bottom"></div>
               </div>
 
-              <!-- Tilting Head Pivot -->
+              <!-- Tilting U-Shell Helmet rotating around internal axle -->
               <div class="sc-tilt" id="sc-tilt">
                 <div class="box head-body">
                   <div class="f front">
@@ -977,27 +1539,70 @@
                       <div class="sensor-dot r"></div>
                     </div>
                   </div>
-                  <div class="f back">
-                    <div class="back-label">M5 STACKCHAN</div>
-                    <div class="back-label" style="opacity:0.6;">TENTACLE · ESP32-S3</div>
-                    <div class="usb-port"></div>
-                  </div>
+                  <div class="f back"></div>
+                  <div class="f inner-left"></div>
+                  <div class="f inner-right"></div>
                   <div class="f left">
-                    <div class="led-rail" id="led-rail-left"></div>
-                    <div class="side-vents"><span></span><span></span><span></span><span></span></div>
-                    <div class="side-brand">STACKCHAN</div>
+                    <div class="side-body-area">
+                      <div class="led-rail" id="led-rail-left"></div>
+                      <div class="lego-holes"><span></span><span></span><span></span></div>
+                      <div class="sc-sticker">
+                        <span class="sc-sticker-word">StackChan</span>
+                        <span class="sc-sticker-face">•_•</span>
+                      </div>
+                    </div>
+                    <div class="side-front-rim">
+                      <div class="side-btn-power"></div>
+                      <div class="side-usbc"></div>
+                      <div class="side-grove-red"></div>
+                    </div>
                   </div>
                   <div class="f right">
-                    <div class="side-brand">M5STACK</div>
-                    <div class="side-vents"><span></span><span></span><span></span><span></span></div>
-                    <div class="led-rail" id="led-rail-right"></div>
+                    <div class="side-front-rim">
+                      <div class="speaker-dots"></div>
+                      <div class="m5-emboss">M5</div>
+                    </div>
+                    <div class="side-body-area">
+                      <div class="sc-sticker">
+                        <span class="sc-sticker-word">StackChan</span>
+                        <span class="sc-sticker-face">•_•</span>
+                      </div>
+                      <div class="led-rail" id="led-rail-right"></div>
+                      <div class="lego-holes"><span></span><span></span><span></span></div>
+                    </div>
                   </div>
                   <div class="f top" id="head-top-touch" title="点击摸摸头">
-                    <div class="touch-zone"></div>
-                    <div class="touch-zone"></div>
-                    <div class="touch-zone"></div>
+                    <div class="top-touch-deck">
+                      <div class="top-led-edge l" id="top-led-left"></div>
+                      <div class="top-led-edge r" id="top-led-right"></div>
+                      <div class="top-touch-zones">
+                        <div class="touch-zone"></div>
+                        <div class="touch-zone"></div>
+                        <div class="touch-zone"></div>
+                      </div>
+                      <div class="top-ports-row">
+                        <div class="top-grove-dark" title="Port B (Black)"></div>
+                        <div class="top-ir-well" title="IR Tx/Rx">
+                          <div class="top-ir-bulb"></div>
+                          <div class="top-ir-rx"></div>
+                        </div>
+                        <div class="top-grove-teal" title="Port C (Blue)"></div>
+                      </div>
+                    </div>
+                    <div class="top-front-strip">
+                      <div class="top-ce-sticker"><span>CoreS3</span><span>CE</span></div>
+                    </div>
                   </div>
-                  <div class="f bottom"></div>
+                  <div class="f bottom">
+                    <div class="chin-strip">
+                      <div class="chin-sd-slot" title="microSD"></div>
+                      <div class="chin-led-group">
+                        <span class="chin-red-dot"></span>
+                        <span class="chin-vents"><span></span><span></span></span>
+                      </div>
+                      <div class="chin-reset-btn" title="Reset"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1033,11 +1638,11 @@
         <div class="section">
           <div class="sec-title">
             <span>头部双轴舵机</span>
-            <span style="font-weight:400; font-size:11px; color:var(--t-fg-faint);">俯仰硬限位保护 5°~85°</span>
+            <span style="font-weight:400; font-size:11px; color:var(--t-fg-faint);">水平 ±128° · 俯仰 -10°~70°（硬限位 5°~85°）</span>
           </div>
           <div class="slider-row">
             <span class="lbl">Pan</span>
-            <input type="range" id="pan-slider" min="-180" max="180" value="0" />
+            <input type="range" id="pan-slider" min="-128" max="128" value="0" />
             <span class="val" id="pan-val">0°</span>
           </div>
           <div class="slider-row">
@@ -1092,6 +1697,27 @@
             <input id="screen-text" type="text" maxlength="80" placeholder="输入短句，将在屏幕底部居中显示…" />
             <button class="primary" id="btn-send-text">显示</button>
             <button id="btn-clear-text">清空</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">
+            <span>摄像头视觉（GC0308 按需拍照）</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <div class="res-seg" id="photo-res-seg">
+                <button class="active" data-res="vga">640×480</button>
+                <button data-res="qvga">320×240</button>
+              </div>
+              <button class="sm primary" id="btn-take-photo">拍一张</button>
+            </div>
+          </div>
+          <div class="photo-box" id="photo-box">
+            <img id="photo-img" alt="StackChan 实拍画面" />
+            <div class="photo-empty">点击「拍一张」或让 Tentacle 调用拍照工具查看实时画面（拍照时临时唤醒摄像头，拍完即断电省电）。</div>
+          </div>
+          <div class="photo-meta">
+            <span id="photo-meta-text">尚无照片</span>
+            <a id="photo-dl" href="#" download="stackchan.jpg" style="display:none; color:var(--t-accent); text-decoration:none;">下载原图</a>
           </div>
         </div>
       </div>
@@ -1249,13 +1875,14 @@
       targetCamX: -14,
       targetCamY: 22,
 
-      // Head servo pose (protocol coords: pan -180..180, tilt -40..40)
+      // Head servo pose (protocol coords: pan -128..128, tilt -10..70)
       pan: 0,
       tilt: 0,
       targetPan: 0,
       targetTilt: 0,
       panVel: 0,
       tiltVel: 0,
+      poseLockUntil: 0,
       presetQueue: [],
       presetNextAt: 0,
 
@@ -1396,11 +2023,12 @@
 
     // ── CAMERA ORBIT & PRESET VIEWS ─────────────────────────────
     const CAM_PRESETS = {
-      hero:  { x: -14, y: 22 },
+      hero:  { x: -14, y: 26 },
       front: { x: -4,  y: 0 },
-      left:  { x: -10, y: 74 },
-      right: { x: -10, y: -74 },
-      top:   { x: -58, y: 12 },
+      left:  { x: -10, y: 82 },
+      right: { x: -10, y: -82 },
+      back:  { x: -14, y: 180 },
+      top:   { x: -62, y: 12 },
     };
 
     const stageWrap = document.getElementById("stage-wrap");
@@ -1421,7 +2049,7 @@
       const dx = ev.clientX - dragStartX;
       const dy = ev.clientY - dragStartY;
       sim.targetCamY = baseCamY + dx * 0.48;
-      sim.targetCamX = Math.max(-72, Math.min(28, baseCamX - dy * 0.38));
+      sim.targetCamX = Math.max(-76, Math.min(68, baseCamX - dy * 0.38));
     });
     stageWrap.addEventListener("pointerup", () => { draggingCam = false; });
     stageWrap.addEventListener("pointercancel", () => { draggingCam = false; });
@@ -1658,19 +2286,34 @@
 
       const scale = sim.ledPlaying ? (sim.ledBrightness / 100) : (sim.thinking ? 0.85 : 0);
       let sumR = 0, sumG = 0, sumB = 0;
+      let lR = 0, lG = 0, lB = 0, rR = 0, rG = 0, rB = 0;
       for (let i = 0; i < 12; i++) {
         const r = Math.round(frame[i][0] * scale);
         const g = Math.round(frame[i][1] * scale);
         const b = Math.round(frame[i][2] * scale);
         sumR += r; sumG += g; sumB += b;
+        if (i < 6) { lR += r; lG += g; lB += b; } else { rR += r; rG += g; rB += b; }
         const lit = (r + g + b) > 10;
-        const css = lit ? `rgb(${r},${g},${b})` : "#2b2723";
+        const css = lit ? `rgb(${r},${g},${b})` : "rgba(220, 226, 232, 0.75)";
         ledDotEls[i].style.background = css;
         ledDotEls[i].style.boxShadow = lit
-          ? `0 0 10px rgba(${r},${g},${b},0.9), 0 0 22px rgba(${r},${g},${b},0.45)`
-          : "inset 0 1px 1px rgba(0,0,0,0.5)";
+          ? `0 0 8px rgba(${r},${g},${b},0.95), 0 0 18px rgba(${r},${g},${b},0.55)`
+          : "none";
         ledPipEls[i].style.background = lit ? css : "var(--t-bg-elevated)";
         ledPipEls[i].style.boxShadow = lit ? `0 0 7px rgba(${r},${g},${b},0.65)` : "none";
+      }
+
+      const topEdgeL = document.getElementById("top-led-left");
+      const topEdgeR = document.getElementById("top-led-right");
+      if (topEdgeL && topEdgeR) {
+        const lr = Math.round(lR / 6), lg = Math.round(lG / 6), lb = Math.round(lB / 6);
+        const rr = Math.round(rR / 6), rg = Math.round(rG / 6), rb = Math.round(rB / 6);
+        const lLit = (lr + lg + lb) > 10;
+        const rLit = (rr + rg + rb) > 10;
+        topEdgeL.style.background = lLit ? `rgb(${lr},${lg},${lb})` : "rgba(226, 232, 238, 0.78)";
+        topEdgeL.style.boxShadow = lLit ? `0 0 10px rgba(${lr},${lg},${lb},0.85)` : "none";
+        topEdgeR.style.background = rLit ? `rgb(${rr},${rg},${rb})` : "rgba(226, 232, 238, 0.78)";
+        topEdgeR.style.boxShadow = rLit ? `0 0 10px rgba(${rr},${rg},${rb},0.85)` : "none";
       }
 
       const avgR = Math.round(sumR / 12), avgG = Math.round(sumG / 12), avgB = Math.round(sumB / 12);
@@ -1734,13 +2377,13 @@
         sim.nextBlinkAt = now + 2600 + Math.random() * 3400;
       }
 
-      // Apply 3D transforms: map protocol tilt (-10..+70) -> physical upward pitch (5°..85°), seated cleanly on neck
+      // Apply 3D transforms: map protocol tilt (-10..+70) -> physical upward pitch (5°..85°) around internal axle
       const physicalPitch = Math.max(5, Math.min(85, 15 + sim.tilt));
       const fmtDeg = (v) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
       const fmtInt = (v) => String(Math.abs(v) < 0.5 ? 0 : Math.round(v));
       cameraRig.style.transform = `rotateX(${sim.camX.toFixed(2)}deg) rotateY(${sim.camY.toFixed(2)}deg)`;
-      scPan.style.transform = `translateY(61px) rotateY(${(-sim.pan).toFixed(2)}deg)`;
-      scTilt.style.transform = `translate3d(0, -48px, 0) rotateX(${physicalPitch.toFixed(2)}deg)`;
+      scPan.style.transform = `translateY(66px) rotateY(${(-sim.pan).toFixed(2)}deg)`;
+      scTilt.style.transform = `translate3d(0, -58px, -6px) rotateX(${physicalPitch.toFixed(2)}deg)`;
 
       poseReadout.textContent = `Pan ${fmtDeg(sim.pan)}° · Tilt ${fmtDeg(sim.tilt)}° · ${sim.mood}`;
       document.getElementById("st-pose").textContent = `${fmtInt(sim.pan)}° / ${fmtInt(sim.tilt)}°`;
@@ -1769,12 +2412,14 @@
       document.getElementById("pan-val").textContent = panSlider.value + "°";
       sim.presetQueue = [];
       sim.targetPan = Number(panSlider.value);
+      sim.poseLockUntil = performance.now() + 2500;
     });
     tiltSlider.addEventListener("input", () => {
       paintSlider(tiltSlider);
       document.getElementById("tilt-val").textContent = tiltSlider.value + "°";
       sim.presetQueue = [];
       sim.targetTilt = Number(tiltSlider.value);
+      sim.poseLockUntil = performance.now() + 2500;
     });
     speedSlider.addEventListener("input", () => {
       paintSlider(speedSlider);
@@ -1853,6 +2498,7 @@
       sim.presetQueue = [];
       sim.targetPan = pan;
       sim.targetTilt = tilt;
+      sim.poseLockUntil = performance.now() + 600;
       sendControl("/control/move-head", {
         pan, tilt, speed: Number(speedSlider.value) / 100, release_after: true,
       }, `已转动到 (${pan}°, ${tilt}°)`);
@@ -2107,8 +2753,9 @@
         .join("\n");
     }
 
-    function applyTelemetryToSim(t) {
+    function applyTelemetryToSim(t, opts = {}) {
       if (!t || typeof t !== "object") return;
+      const syncPose = opts.syncPose !== false;
       if (t.battery_pct !== undefined) {
         document.getElementById("st-battery").textContent = `${t.battery_pct}%${t.charging ? " ⚡" : ""}`;
       }
@@ -2121,17 +2768,11 @@
       if (t.ambient_lux !== undefined) envParts.push(`${t.ambient_lux}lx`);
       if (envParts.length) document.getElementById("st-env").textContent = envParts.join(" · ");
 
-      if (typeof t.pan === "number") {
-        sim.targetPan = t.pan;
-        panSlider.value = String(Math.round(t.pan));
-        paintSlider(panSlider);
-        document.getElementById("pan-val").textContent = panSlider.value + "°";
-      }
-      if (typeof t.tilt === "number") {
-        sim.targetTilt = t.tilt;
-        tiltSlider.value = String(Math.round(t.tilt));
-        paintSlider(tiltSlider);
-        document.getElementById("tilt-val").textContent = tiltSlider.value + "°";
+      // Never overwrite user sliders with telemetry/in-flight ACK values;
+      // only update the live 3D pose when no local drag/preset is active.
+      if (syncPose && sim.presetQueue.length === 0 && performance.now() >= sim.poseLockUntil) {
+        if (typeof t.pan === "number") sim.targetPan = t.pan;
+        if (typeof t.tilt === "number") sim.targetTilt = t.tilt;
       }
       if (t.mood) {
         sim.mood = t.mood;
@@ -2147,6 +2788,76 @@
       }
     }
 
+    let photoRes = "vga";
+    let photoLoadedAt = 0;
+
+    function renderPhoto(info) {
+      if (!info || !info.data_url) return;
+      const box = document.getElementById("photo-box");
+      const img = document.getElementById("photo-img");
+      const metaEl = document.getElementById("photo-meta-text");
+      const dl = document.getElementById("photo-dl");
+      img.src = info.data_url;
+      box.classList.add("has-img");
+      const kb = info.bytes ? (info.bytes / 1024).toFixed(1) + " KB" : "";
+      const dims = info.width && info.height ? `${info.width}×${info.height}` : "";
+      const ts = info.captured_at ? fmtTime(info.captured_at) : "";
+      metaEl.textContent = [dims, kb, ts].filter(Boolean).join(" · ") || "已拍摄";
+      dl.href = info.data_url;
+      dl.download = `stackchan_${Math.round(info.captured_at || Date.now() / 1000)}.jpg`;
+      dl.style.display = "inline";
+      photoLoadedAt = Number(info.captured_at || Date.now() / 1000);
+    }
+
+    async function loadLatestPhotoIfNeeded(latestMeta) {
+      if (!latestMeta || !latestMeta.captured_at) return;
+      if (Number(latestMeta.captured_at) <= photoLoadedAt) return;
+      const res = await apiFetch("/photo/latest");
+      if (res.ok && res.data && res.data.has_photo) {
+        renderPhoto(res.data);
+      }
+    }
+
+    document.querySelectorAll("#photo-res-seg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        photoRes = btn.getAttribute("data-res") || "vga";
+        document.querySelectorAll("#photo-res-seg button").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.getElementById("btn-take-photo").addEventListener("click", async () => {
+      if (!hasBridge) {
+        notify("离线独立预览模式不支持拍照", "info");
+        return;
+      }
+      const btn = document.getElementById("btn-take-photo");
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "拍摄中…";
+      try {
+        const res = await apiFetch("/control/take-photo", {
+          method: "POST",
+          body: { resolution: photoRes, quality: 75 },
+        });
+        if (!res.ok) {
+          notify(res.data?.detail || "拍照请求失败", "error");
+          return;
+        }
+        const st = res.data?.status;
+        if (st === "executed" && res.data?.data_url) {
+          renderPhoto(res.data);
+          notify(`已拍摄 ${res.data.width}×${res.data.height} 照片`, "ok");
+        } else if (st === "offline") {
+          notify("实机离线，无法拍照", "info");
+        } else {
+          notify(res.data?.error || res.data?.detail || `拍照失败: ${st}`, "error");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
     function renderStatus(data) {
       sim.online = Boolean(data && data.online);
       const badge = document.getElementById("online-badge");
@@ -2161,6 +2872,9 @@
       const dev = data.primary_device || {};
       if (sim.online && dev.telemetry) {
         applyTelemetryToSim(dev.telemetry);
+      }
+      if (data && data.latest_photo) {
+        loadLatestPhotoIfNeeded(data.latest_photo);
       }
     }
 
@@ -2213,6 +2927,10 @@
           applyTelemetryToSim(payload.telemetry);
           return;
         }
+        if (eventName === "photo_captured" && payload && payload.data_url) {
+          renderPhoto(payload);
+          return;
+        }
         if (eventName === "command_executed" && payload) {
           const { action, params, state } = payload;
           if (action === "move_head" && params) {
@@ -2244,7 +2962,7 @@
               params.duration_ms ?? 0
             );
           }
-          if (state) applyTelemetryToSim(state);
+          if (state) applyTelemetryToSim(state, { syncPose: action !== "move_head" });
           return;
         }
         refresh();
