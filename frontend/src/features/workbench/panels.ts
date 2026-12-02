@@ -147,7 +147,7 @@ export const PANELS: PanelDefinition[] = [
     group: "system",
     label: "系统配置",
     route: "/config",
-    description: "供应商、模型参数、记忆策略与环境变量",
+    description: "供应商、模型参数、记忆策略、提示词与环境变量",
     icon: SlidersHorizontal,
   },
   {

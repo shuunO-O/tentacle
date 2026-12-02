@@ -10,6 +10,7 @@
 同时把最终提示词写入项目根目录 tmp/system_prompt_preview.md 用于测试预览。
 """
 
+import json
 import logging
 import os
 import re
@@ -53,6 +54,63 @@ def render_names(text: str, config: dict | None = None) -> str:
 # tool_description 的指导由 guild 承载，不再注入 system prompt。
 SECTIONS = ["soul", "master", "memory", "guild"]
 
+# 系统提示词默认区块顺序（含动态区块 available_skills 与近况 situation）。
+DEFAULT_SECTION_ORDER: tuple[str, ...] = (
+    "soul",
+    "master",
+    "memory",
+    "guild",
+    "available_skills",
+    "situation",
+)
+EDITABLE_SECTIONS: frozenset[str] = frozenset({"soul", "master", "memory", "guild", "situation"})
+SECTION_ORDER_FILENAME = "section_order.json"
+
+SECTION_META: dict[str, dict[str, Any]] = {
+    "soul": {
+        "label": "灵魂设定 (soul)",
+        "description": "核心人设、性格与交互基调",
+        "tag_name": "soul",
+        "filename": "soul.md",
+        "editable": True,
+    },
+    "master": {
+        "label": "个人画像 (master)",
+        "description": "长期记录的用户画像与偏好（可由 keep_in_mind 维护）",
+        "tag_name": "master",
+        "filename": "master.md",
+        "editable": True,
+    },
+    "memory": {
+        "label": "重要记忆 (memory)",
+        "description": "长期有效的关键结论与约定（可由 keep_in_mind 维护）",
+        "tag_name": "memory",
+        "filename": "memory.md",
+        "editable": True,
+    },
+    "guild": {
+        "label": "行为指南 (guild)",
+        "description": "工具使用规范、消息格式与交互指南",
+        "tag_name": "guild",
+        "filename": "guild.md",
+        "editable": True,
+    },
+    "available_skills": {
+        "label": "可用技能 (available_skills)",
+        "description": "由 skills/ 与已启用插件自动扫描生成（只读）",
+        "tag_name": "available_skills",
+        "filename": None,
+        "editable": False,
+    },
+    "situation": {
+        "label": "近期近况 (situation)",
+        "description": "跨 session 交接的短期上下文（可由 situation_notes 维护）",
+        "tag_name": "sisuation",
+        "filename": "situation.md",
+        "editable": True,
+    },
+}
+
 # master / memory 文件内的小标题
 SECTION_HEADINGS = {
     "master": "## 个人画像",
@@ -61,6 +119,20 @@ SECTION_HEADINGS = {
 
 # 占位提示，用于空文件
 PLACEHOLDER = "（暂无条目）"
+
+
+def normalize_section_order(order: list[str] | tuple[str, ...] | None) -> list[str]:
+    """校验并规整区块顺序：保留合法且不重复的区块，缺失的按默认顺序补齐。"""
+    known = set(DEFAULT_SECTION_ORDER)
+    result: list[str] = []
+    if isinstance(order, (list, tuple)):
+        for item in order:
+            if isinstance(item, str) and item in known and item not in result:
+                result.append(item)
+    for item in DEFAULT_SECTION_ORDER:
+        if item not in result:
+            result.append(item)
+    return result
 
 
 class SystemPromptBuilder:
@@ -92,28 +164,141 @@ class SystemPromptBuilder:
         if self._cache is not None and not force:
             return self._cache
 
-        parts: list[str] = []
-
-        # 各语义区块统一用 XML 闭合标签包裹。
-        for name in SECTIONS:
-            content = self._load_section(name).strip()
-            if content:
-                parts.append(f"<{name}>\n{content}\n</{name}>")
-
-        # available_skills 动态生成
-        skills = self._load_skills()
-        skills_content = self._format_skills(skills)
-        parts.append(f"<available_skills>\n{skills_content}\n</available_skills>")
-
-        # 近况放在最后；沿用现有的一次构建与缓存逻辑。
-        situation = self.read_situation().strip()
-        parts.append(f"<sisuation>\n{situation}\n</sisuation>")
-
-        prompt = render_names("\n\n".join(parts) + "\n",
-                              self.manager.snapshot() if self.manager is not None else None)
+        prompt = self._render_prompt()
         self._cache = prompt
         self._write_preview(prompt)
         return prompt
+
+    def preview(self) -> str:
+        """按当前磁盘文件与顺序实时渲染完整系统提示词，不改动当前会话缓存。"""
+        return self._render_prompt()
+
+    def _render_prompt(self) -> str:
+        parts: list[str] = []
+        for name in self.get_section_order():
+            if name in SECTIONS:
+                content = self._load_section(name).strip()
+                if content:
+                    parts.append(f"<{name}>\n{content}\n</{name}>")
+            elif name == "available_skills":
+                skills = self._load_skills()
+                skills_content = self._format_skills(skills)
+                parts.append(f"<available_skills>\n{skills_content}\n</available_skills>")
+            elif name == "situation":
+                situation = self.read_situation().strip()
+                parts.append(f"<sisuation>\n{situation}\n</sisuation>")
+
+        return render_names(
+            "\n\n".join(parts) + "\n",
+            self.manager.snapshot() if self.manager is not None else None,
+        )
+
+    def _order_file_path(self) -> Path:
+        return self.prompt_dir / SECTION_ORDER_FILENAME
+
+    def get_section_order(self) -> list[str]:
+        """读取系统提示词区块顺序；未配置或损坏时回退默认顺序。"""
+        order_path = self._order_file_path()
+        if not order_path.exists():
+            return list(DEFAULT_SECTION_ORDER)
+        try:
+            data = json.loads(order_path.read_text(encoding="utf-8"))
+            raw = data.get("order") if isinstance(data, dict) else data
+            return normalize_section_order(raw if isinstance(raw, list) else None)
+        except Exception as exc:
+            logger.warning(f"读取提示词顺序配置失败 {order_path}: {exc}")
+            return list(DEFAULT_SECTION_ORDER)
+
+    def set_section_order(self, order: list[str]) -> list[str]:
+        """校验并原子保存系统提示词区块顺序。"""
+        if not isinstance(order, list):
+            raise ValueError("order 必须是列表")
+        known = set(DEFAULT_SECTION_ORDER)
+        if len(order) != len(DEFAULT_SECTION_ORDER) or set(order) != known:
+            raise ValueError(
+                f"区块顺序必须包含且仅包含以下区块：{', '.join(DEFAULT_SECTION_ORDER)}"
+            )
+        normalized = list(order)
+        payload = json.dumps({"order": normalized}, ensure_ascii=False, indent=2) + "\n"
+        self._atomic_write_file(self._order_file_path(), payload, prefix=".section-order-")
+        return normalized
+
+    def read_section_file(self, section: str) -> tuple[str, bool, bool]:
+        """读取指定区块的原始文本，返回 (content, exists, using_example)。"""
+        if section not in SECTION_META:
+            raise ValueError(f"未知提示词区块: {section}")
+        if section == "available_skills":
+            skills = self._load_skills()
+            return self._format_skills(skills), True, False
+        path = self._section_path(section)
+        if path.exists():
+            return path.read_text(encoding="utf-8"), True, False
+        if section == "guild":
+            example = APP_ROOT / "prompt/guild.example.md"
+            if example.exists():
+                return example.read_text(encoding="utf-8"), False, True
+        return "", False, False
+
+    def write_section_file(self, section: str, content: str, *, backup: bool = True) -> str:
+        """原子写入可编辑提示词区块文件，返回备份提示（如有）。"""
+        if section not in EDITABLE_SECTIONS:
+            raise ValueError(f"区块 {section} 不可直接编辑")
+        if not isinstance(content, str):
+            raise TypeError("提示词内容必须是字符串")
+        path = self._section_path(section)
+        backup_note = ""
+        if backup:
+            try:
+                from tools.file_edit import _backup_if_protected
+
+                backup_note = _backup_if_protected(path, f"web_prompt_write:{section}").strip()
+            except Exception as exc:
+                logger.warning(f"写入提示词前备份失败 {path}: {exc}")
+        self._atomic_write_file(path, content, prefix=f".{section}-")
+        return backup_note
+
+    def describe_sections(self) -> list[dict[str, Any]]:
+        """返回按当前顺序排列的区块元数据与原始内容。"""
+        items: list[dict[str, Any]] = []
+        for section_id in self.get_section_order():
+            meta = SECTION_META[section_id]
+            content, exists, using_example = self.read_section_file(section_id)
+            items.append({
+                "id": section_id,
+                "label": meta["label"],
+                "description": meta["description"],
+                "tag_name": meta["tag_name"],
+                "filename": meta["filename"],
+                "editable": meta["editable"],
+                "exists": exists,
+                "using_example": using_example,
+                "content": content,
+                "char_count": len(content),
+            })
+        return items
+
+    @staticmethod
+    def _atomic_write_file(path: Path, content: str, *, prefix: str = ".prompt-") -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="\n",
+                dir=path.parent,
+                prefix=prefix,
+                suffix=".tmp",
+                delete=False,
+            ) as handle:
+                temporary = Path(handle.name)
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def read_situation(self) -> str:
         """读取完整近况；尚未创建文件时返回空字符串。"""

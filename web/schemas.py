@@ -711,3 +711,51 @@ class BackupImportApplyResponse(FlexibleModel):
     apply_env: bool = False
     apply_files: bool = True
     apply_workspace: bool = True
+
+
+# ---------- 系统提示词管理 ----------
+
+
+class PromptSectionDto(FlexibleModel):
+    id: str
+    label: str
+    description: str
+    tag_name: str
+    filename: str | None = None
+    editable: bool
+    exists: bool
+    using_example: bool = False
+    content: str
+    char_count: int
+
+
+class PromptsStateResponse(FlexibleModel):
+    order: list[str]
+    default_order: list[str]
+    sections: list[PromptSectionDto]
+
+
+class PromptSectionUpdateBody(BaseModel):
+    content: str = Field(max_length=500_000)
+
+
+class PromptSectionUpdateResponse(FlexibleModel):
+    ok: bool = True
+    section: PromptSectionDto
+    backup_note: str = ""
+    effective_hint: str = "已保存，新会话生效"
+
+
+class PromptOrderUpdateBody(BaseModel):
+    order: list[str] = Field(min_length=1, max_length=20)
+
+
+class PromptOrderUpdateResponse(FlexibleModel):
+    ok: bool = True
+    order: list[str]
+    effective_hint: str = "顺序已保存，新会话生效"
+
+
+class PromptPreviewResponse(FlexibleModel):
+    content: str
+    char_count: int

@@ -1425,6 +1425,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Prompts State */
+        get: operations["get_prompts_state_api_prompts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompts/sections/{section_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Prompt Section */
+        put: operations["update_prompt_section_api_prompts_sections__section_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompts/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Prompt Order */
+        put: operations["update_prompt_order_api_prompts_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview System Prompt */
+        get: operations["preview_system_prompt_api_prompts_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/favicon.ico": {
         parameters: {
             query?: never;
@@ -2701,6 +2769,102 @@ export interface components {
             restart: {
                 [key: string]: unknown;
             };
+        } & {
+            [key: string]: unknown;
+        };
+        /** PromptOrderUpdateBody */
+        PromptOrderUpdateBody: {
+            /** Order */
+            order: string[];
+        };
+        /** PromptOrderUpdateResponse */
+        PromptOrderUpdateResponse: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Order */
+            order: string[];
+            /**
+             * Effective Hint
+             * @default 顺序已保存，新会话生效
+             */
+            effective_hint: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** PromptPreviewResponse */
+        PromptPreviewResponse: {
+            /** Content */
+            content: string;
+            /** Char Count */
+            char_count: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** PromptSectionDto */
+        PromptSectionDto: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Tag Name */
+            tag_name: string;
+            /** Filename */
+            filename?: string | null;
+            /** Editable */
+            editable: boolean;
+            /** Exists */
+            exists: boolean;
+            /**
+             * Using Example
+             * @default false
+             */
+            using_example: boolean;
+            /** Content */
+            content: string;
+            /** Char Count */
+            char_count: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** PromptSectionUpdateBody */
+        PromptSectionUpdateBody: {
+            /** Content */
+            content: string;
+        };
+        /** PromptSectionUpdateResponse */
+        PromptSectionUpdateResponse: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            section: components["schemas"]["PromptSectionDto"];
+            /**
+             * Backup Note
+             * @default
+             */
+            backup_note: string;
+            /**
+             * Effective Hint
+             * @default 已保存，新会话生效
+             */
+            effective_hint: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** PromptsStateResponse */
+        PromptsStateResponse: {
+            /** Order */
+            order: string[];
+            /** Default Order */
+            default_order: string[];
+            /** Sections */
+            sections: components["schemas"]["PromptSectionDto"][];
         } & {
             [key: string]: unknown;
         };
@@ -5657,6 +5821,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+        };
+    };
+    get_prompts_state_api_prompts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptsStateResponse"];
+                };
+            };
+        };
+    };
+    update_prompt_section_api_prompts_sections__section_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptSectionUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptSectionUpdateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_prompt_order_api_prompts_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptOrderUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptOrderUpdateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_system_prompt_api_prompts_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptPreviewResponse"];
                 };
             };
         };

@@ -3301,6 +3301,141 @@
         }
       }
     },
+    "/api/prompts": {
+      "get": {
+        "tags": [
+          "prompts"
+        ],
+        "summary": "Get Prompts State",
+        "operationId": "get_prompts_state_api_prompts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptsStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/sections/{section_id}": {
+      "put": {
+        "tags": [
+          "prompts"
+        ],
+        "summary": "Update Prompt Section",
+        "operationId": "update_prompt_section_api_prompts_sections__section_id__put",
+        "parameters": [
+          {
+            "name": "section_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Section Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptSectionUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptSectionUpdateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/order": {
+      "put": {
+        "tags": [
+          "prompts"
+        ],
+        "summary": "Update Prompt Order",
+        "operationId": "update_prompt_order_api_prompts_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptOrderUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptOrderUpdateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/preview": {
+      "get": {
+        "tags": [
+          "prompts"
+        ],
+        "summary": "Preview System Prompt",
+        "operationId": "preview_system_prompt_api_prompts_preview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/favicon.ico": {
       "get": {
         "summary": "Favicon",
@@ -6259,6 +6394,210 @@
           "restart"
         ],
         "title": "PluginsSnapshotResponse"
+      },
+      "PromptOrderUpdateBody": {
+        "properties": {
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "PromptOrderUpdateBody"
+      },
+      "PromptOrderUpdateResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          },
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Order"
+          },
+          "effective_hint": {
+            "type": "string",
+            "title": "Effective Hint",
+            "default": "顺序已保存，新会话生效"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "PromptOrderUpdateResponse"
+      },
+      "PromptPreviewResponse": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "char_count": {
+            "type": "integer",
+            "title": "Char Count"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "content",
+          "char_count"
+        ],
+        "title": "PromptPreviewResponse"
+      },
+      "PromptSectionDto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tag_name": {
+            "type": "string",
+            "title": "Tag Name"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable"
+          },
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "using_example": {
+            "type": "boolean",
+            "title": "Using Example",
+            "default": false
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "char_count": {
+            "type": "integer",
+            "title": "Char Count"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "tag_name",
+          "editable",
+          "exists",
+          "content",
+          "char_count"
+        ],
+        "title": "PromptSectionDto"
+      },
+      "PromptSectionUpdateBody": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 500000,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "PromptSectionUpdateBody"
+      },
+      "PromptSectionUpdateResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          },
+          "section": {
+            "$ref": "#/components/schemas/PromptSectionDto"
+          },
+          "backup_note": {
+            "type": "string",
+            "title": "Backup Note",
+            "default": ""
+          },
+          "effective_hint": {
+            "type": "string",
+            "title": "Effective Hint",
+            "default": "已保存，新会话生效"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "section"
+        ],
+        "title": "PromptSectionUpdateResponse"
+      },
+      "PromptsStateResponse": {
+        "properties": {
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Order"
+          },
+          "default_order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Order"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PromptSectionDto"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "order",
+          "default_order",
+          "sections"
+        ],
+        "title": "PromptsStateResponse"
       },
       "RestartBody": {
         "properties": {

@@ -38,6 +38,7 @@ from web.routers.backups import backups_router
 from web.routers.chat import chat_router
 from web.routers.files import files_router
 from web.routers.memory import memory_router
+from web.routers.prompts import prompts_router
 from web.routers.ws import ws_router
 from web.settings import SettingsWriteError, WebSettings
 from web.subagents import subagent_router
@@ -140,6 +141,7 @@ def create_app(
     app.include_router(files_router(ctx, auth_dep))
     app.include_router(admin_router(ctx, repo, auth_dep))
     app.include_router(backups_router(ctx, auth_dep))
+    app.include_router(prompts_router(ctx, auth_dep))
     app.include_router(ws_router(ctx))
     if plugin_manager is not None:
         ws_device_dep = ctx.ws_device_dependency()

@@ -23,6 +23,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { Input } from "../../components/ui/Input";
 import { toast } from "../../components/ui/Toast";
 import { useIsCompactLayout } from "../workbench/panels";
+import { PromptsPanel } from "../prompts/PromptsPanel";
 import { ConfigFieldControl } from "./ConfigFieldControl";
 import {
   fieldMatchesSubgroup,
@@ -76,6 +77,7 @@ export function ConfigurationPanel() {
   const [busy, setBusy] = useState(false);
 
   const [section, setSection] = useState<ConfigSectionId>("models");
+  const [promptsMode, setPromptsMode] = useState(false);
   const [selectedPrefix, setSelectedPrefix] = useState<string>("");
   const [selectedSubgroup, setSelectedSubgroup] = useState<string>("");
   const [mobileView, setMobileView] = useState<"tree" | "editor">("tree");
@@ -319,6 +321,7 @@ export function ConfigurationPanel() {
   );
 
   const handleSelectSection = (nextSection: ConfigSectionId) => {
+    setPromptsMode(false);
     setSection(nextSection);
     setSelectedSubgroup("");
     setFieldSearch("");
@@ -767,7 +770,7 @@ export function ConfigurationPanel() {
           <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto whitespace-nowrap md:flex-wrap md:gap-1.5 md:overflow-visible">
             {GENERAL_SECTIONS.map((s) => {
               const meta = sectionCounts[s.id];
-              const active = section === s.id;
+              const active = !promptsMode && section === s.id;
               return (
                 <button
                   key={s.id}
@@ -803,6 +806,21 @@ export function ConfigurationPanel() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setPromptsMode(true);
+                setMobileToolsOpen(false);
+              }}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer md:px-3",
+                promptsMode
+                  ? "bg-accent text-accent-fg"
+                  : "text-fg-dim hover:bg-hover hover:text-fg",
+              )}
+            >
+              <span>提示词管理</span>
+            </button>
           </div>
 
           {compact ? (
@@ -902,7 +920,10 @@ export function ConfigurationPanel() {
         )}
       </div>
 
-      {/* Master-Detail Body */}
+      {/* Master-Detail Body / 提示词管理 */}
+      {promptsMode ? (
+        <PromptsPanel embedded />
+      ) : (
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Models Hierarchy Tree */}
         {isModelsSection && snapshot && (!compact || mobileView === "tree") && (
@@ -1524,6 +1545,7 @@ export function ConfigurationPanel() {
           </div>
         )}
       </div>
+      )}
 
       {/* Preview / Diff Confirm Dialog */}
       <Dialog
