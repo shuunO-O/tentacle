@@ -3917,7 +3917,9 @@ export interface operations {
     };
     coding_sessions_api_subagents_dsh_sessions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3931,6 +3933,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DshSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

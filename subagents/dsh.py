@@ -220,6 +220,21 @@ class DshRunner:
         return [row for row in response["items"] if row.get("origin") != "subagent"
                 and valid_session_id(row.get("sessionId")) and row.get("cwd")]
 
+    async def session_flags(self) -> tuple[set[str], set[str]]:
+        """读取 DSH workspaceRegistry 的已归档/置顶会话集合；不支持或失败时安全回退为空。"""
+        try:
+            client = await self.client()
+            async with asyncio.timeout(5):
+                response = await client.post("/api/tentacle-bridge", json={"action": "session_flags"}, timeout=5)
+                if response.status_code != 200:
+                    return set(), set()
+                data = response.json()
+                archived = {str(item) for item in (data.get("archived") or []) if item}
+                pinned = {str(item) for item in (data.get("pinned") or []) if item}
+                return archived, pinned
+        except Exception:
+            return set(), set()
+
     async def session(self, session_id):
         if not valid_session_id(session_id):
             raise ValueError("DSH 会话 ID 无效")

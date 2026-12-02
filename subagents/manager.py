@@ -116,11 +116,45 @@ class SubagentManager:
         check_file_access(Path(path))
         check_file_access(resolved)
 
-    async def coding_sessions(self):
+    @staticmethod
+    def _dsh_session_title(row: dict) -> str:
+        """从 DSH SessionSummary 提取可读标题（兼容新版 projections.values.title 与旧版字段）。"""
+        projections = row.get("projections")
+        if isinstance(projections, dict):
+            values = projections.get("values")
+            if isinstance(values, dict):
+                val = values.get("title")
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+            legacy = projections.get("sessionTitle")
+            if isinstance(legacy, dict):
+                val = legacy.get("displayTitle")
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+        direct = row.get("title")
+        if isinstance(direct, str) and direct.strip():
+            return direct.strip()
+        return ""
+
+    async def coding_sessions(self, *, include_archived: bool = False):
         self._ensure_execution()
+        rows = await self.runner.sessions()
+        flags_fn = getattr(self.runner, "session_flags", None)
+        archived_ids: set[str] = set()
+        pinned_ids: set[str] = set()
+        if callable(flags_fn):
+            try:
+                archived_ids, pinned_ids = await flags_fn()
+            except Exception:
+                archived_ids, pinned_ids = set(), set()
+
         result = []
-        for row in await self.runner.sessions():
+        for row in rows:
             if row.get("blank"):
+                continue
+            sid = row["sessionId"]
+            is_archived = sid in archived_ids or bool(row.get("archived"))
+            if is_archived and not include_archived:
                 continue
             try:
                 workspace = self.resolve_workspace(row["cwd"])
@@ -128,12 +162,25 @@ class SubagentManager:
                 continue
             if str(workspace) != row["cwd"]:
                 continue
+            updated_at = row.get("updatedAt")
             result.append({
-                "session_id": row["sessionId"],
+                "session_id": sid,
                 "workspace": workspace.relative_to(self.config.workspace_root).as_posix(),
-                "running": row["running"],
-                "title": row.get("projections", {}).get("sessionTitle", {}).get("displayTitle") or row["sessionId"],
+                "running": bool(row.get("running")),
+                "title": self._dsh_session_title(row) or sid,
+                "updated_at": updated_at if isinstance(updated_at, (int, float)) else None,
+                "archived": is_archived,
+                "pinned": sid in pinned_ids,
             })
+        result.sort(
+            key=lambda item: (
+                not item["archived"],
+                item["pinned"],
+                item["running"],
+                item["updated_at"] or 0,
+            ),
+            reverse=True,
+        )
         return self.redactor.value(result)
 
     async def attach(self, session_id, *, platform="web", parent_session=None):
@@ -145,7 +192,7 @@ class SubagentManager:
         if str(workspace) != row["cwd"]:
             raise ValueError("DSH 会话工作区已变更")
         objective = self.redactor.text(
-            row.get("projections", {}).get("sessionTitle", {}).get("displayTitle") or f"DSH · {workspace.name}"
+            self._dsh_session_title(row) or f"DSH · {workspace.name}"
         )[:self.config.max_context_chars]
         async with self._gate:
             self._ensure_execution()

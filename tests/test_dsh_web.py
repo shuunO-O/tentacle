@@ -159,3 +159,72 @@ async def test_coding_access_requires_current_device_and_login(tmp_path):
             assert json.loads(seen[-1].content)["payload"]["args"]["request"]["path"] == str(tmp_path / "project")
             client.cookies.delete("device")
             assert (await client.get("/coding/")).status_code == 401
+
+
+async def test_dsh_session_flags_reads_archived_and_pinned():
+    async def host(request):
+        assert request.url.path == "/api/tentacle-bridge"
+        assert json.loads(request.content) == {"action": "session_flags"}
+        return httpx.Response(200, json={"archived": ["s-old"], "pinned": ["s-pin"]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(host), base_url="http://127.0.0.1") as client:
+        runner = DshRunner(None)
+        runner.client = AsyncMock(return_value=client)
+        archived, pinned = await runner.session_flags()
+        assert archived == {"s-old"}
+        assert pinned == {"s-pin"}
+
+
+async def test_coding_sessions_extracts_projection_title_and_filters_archived(tmp_path):
+    from subagents.manager import SubagentManager
+
+    ws_dir = tmp_path / "tentacle"
+    ws_dir.mkdir()
+    ws_str = str(ws_dir)
+
+    mgr = object.__new__(SubagentManager)
+    mgr.config = SimpleNamespace(workspace_root=tmp_path)
+    mgr._ensure_execution = lambda: None
+    mgr.resolve_workspace = lambda p: ws_dir if p == ws_str else (_ for _ in ()).throw(ValueError())
+    mgr.redactor = SimpleNamespace(value=lambda v: v)
+    mgr.runner = SimpleNamespace(
+        sessions=AsyncMock(return_value=[
+            {
+                "sessionId": "s-archived",
+                "cwd": ws_str,
+                "running": False,
+                "blank": False,
+                "updatedAt": 3000,
+                "projections": {"kind": "cached", "asOfSeq": 5, "values": {"title": "已归档任务"}},
+            },
+            {
+                "sessionId": "s-normal",
+                "cwd": ws_str,
+                "running": False,
+                "blank": False,
+                "updatedAt": 1000,
+                "projections": {"kind": "cached", "asOfSeq": 3, "values": {"title": "修复用量摘要"}},
+            },
+            {
+                "sessionId": "s-pinned",
+                "cwd": ws_str,
+                "running": False,
+                "blank": False,
+                "updatedAt": 500,
+                "projections": {"kind": "cached", "asOfSeq": 2, "values": {"title": "置顶重构"}},
+            },
+        ]),
+        session_flags=AsyncMock(return_value=({"s-archived"}, {"s-pinned"})),
+    )
+
+    visible = await mgr.coding_sessions()
+    assert [s["session_id"] for s in visible] == ["s-pinned", "s-normal"]
+    assert visible[0]["title"] == "置顶重构"
+    assert visible[0]["pinned"] is True
+    assert visible[1]["title"] == "修复用量摘要"
+    assert visible[1]["updated_at"] == 1000
+
+    all_rows = await mgr.coding_sessions(include_archived=True)
+    assert [s["session_id"] for s in all_rows] == ["s-pinned", "s-normal", "s-archived"]
+    assert all_rows[2]["archived"] is True
+    assert all_rows[2]["title"] == "已归档任务"

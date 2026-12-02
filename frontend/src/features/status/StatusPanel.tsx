@@ -6,11 +6,30 @@ import { Badge } from "../../components/ui/Badge";
 import { Button, cn } from "../../components/ui/Button";
 import { toast } from "../../components/ui/Toast";
 
+interface RuntimeUsageLast {
+  prompt_tokens?: number | null;
+  cached_tokens?: number | null;
+  cache_hit_rate?: number | null;
+}
+
+interface RuntimeUsageTotal {
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  total_tokens?: number | null;
+  cached_tokens?: number | null;
+}
+
+interface RuntimeUsageSummary {
+  last?: RuntimeUsageLast | null;
+  total?: RuntimeUsageTotal | null;
+  [key: string]: unknown;
+}
+
 interface StatusSnapshot {
   agent_name?: string | null;
   session?: Record<string, unknown> | null;
   tokens?: { accumulated?: number };
-  usage?: Record<string, unknown>;
+  usage?: RuntimeUsageSummary;
   heartbeat?: { interval_seconds?: number | null; next_beat_at?: number | null };
   db?: Record<string, number>;
   connections?: number;
@@ -43,6 +62,99 @@ interface MaintenanceSnapshot {
 function formatEpoch(sec?: number | null): string {
   if (!sec || !Number.isFinite(sec)) return "—";
   return new Date(sec * 1000).toLocaleString();
+}
+
+function formatTokenCount(value?: number | null): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  return value.toLocaleString();
+}
+
+function RuntimeUsageView({ usage }: { usage: RuntimeUsageSummary }) {
+  const hasKnownShape = "last" in usage || "total" in usage;
+  if (!hasKnownShape) {
+    return (
+      <pre className="max-h-36 overflow-auto rounded-lg bg-elevated/60 p-2 font-mono text-[11px] text-fg-dim">
+        {JSON.stringify(usage, null, 2)}
+      </pre>
+    );
+  }
+
+  const last = usage.last && typeof usage.last === "object" ? usage.last : null;
+  const total = usage.total && typeof usage.total === "object" ? usage.total : null;
+  const hitRate =
+    last && typeof last.cache_hit_rate === "number" && Number.isFinite(last.cache_hit_rate)
+      ? last.cache_hit_rate
+      : null;
+
+  return (
+    <div className="space-y-2 text-xs">
+      {/* 最近一次请求 */}
+      <div className="rounded-xl border border-border-soft bg-elevated/50 p-2.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-fg-dim">最近一次请求</span>
+          {last ? (
+            <Badge
+              variant={
+                hitRate == null ? "default" : hitRate >= 50 ? "ok" : hitRate > 0 ? "warn" : "default"
+              }
+            >
+              缓存命中率 {hitRate != null ? `${hitRate}%` : "—"}
+            </Badge>
+          ) : (
+            <span className="text-[11px] text-fg-faint">暂无记录</span>
+          )}
+        </div>
+        {last && (
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-fg-faint">输入</span>
+              <span className="font-mono font-medium text-fg">
+                {formatTokenCount(last.prompt_tokens)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-fg-faint">缓存命中</span>
+              <span className="font-mono font-medium text-fg">
+                {formatTokenCount(last.cached_tokens)}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 本次启动累计 */}
+      {total && (
+        <div className="rounded-xl border border-border-soft bg-elevated/50 p-2.5">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-fg-dim">本次启动累计</span>
+            <span className="font-mono text-[11px] font-semibold text-fg">
+              总计 {formatTokenCount(total.total_tokens)}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-[11px]">
+            <div className="rounded-lg bg-surface/60 px-2 py-1">
+              <div className="text-[10px] text-fg-faint">输入</div>
+              <div className="font-mono font-medium text-fg">
+                {formatTokenCount(total.prompt_tokens)}
+              </div>
+            </div>
+            <div className="rounded-lg bg-surface/60 px-2 py-1">
+              <div className="text-[10px] text-fg-faint">输出</div>
+              <div className="font-mono font-medium text-fg">
+                {formatTokenCount(total.completion_tokens)}
+              </div>
+            </div>
+            <div className="rounded-lg bg-surface/60 px-2 py-1">
+              <div className="text-[10px] text-fg-faint">缓存命中</div>
+              <div className="font-mono font-medium text-fg">
+                {formatTokenCount(total.cached_tokens)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function StatusPanel() {
@@ -223,10 +335,8 @@ export function StatusPanel() {
               </dl>
               {status?.usage && Object.keys(status.usage).length > 0 && (
                 <div className="mt-3 border-t border-border-soft pt-3">
-                  <div className="mb-1 text-[11px] font-medium text-fg-faint">运行态用量摘要</div>
-                  <pre className="max-h-36 overflow-auto rounded-lg bg-elevated/60 p-2 font-mono text-[11px] text-fg-dim">
-                    {JSON.stringify(status.usage, null, 2)}
-                  </pre>
+                  <div className="mb-2 text-[11px] font-medium text-fg-faint">运行态用量摘要</div>
+                  <RuntimeUsageView usage={status.usage} />
                 </div>
               )}
             </section>

@@ -36,6 +36,11 @@ export function apply(ctx) {
     async fetch(request) {
       if (request.method === "GET") return Response.json({ version: 1 });
       const args = await request.json();
+      if (args.action === "session_flags") {
+        const archived = Array.from(ctx.workspaceRegistry.archivedSessionIds ?? [], String);
+        const pinned = Array.from(ctx.workspaceRegistry.pinnedSessionIds ?? [], String);
+        return Response.json({ archived, pinned });
+      }
       if (typeof args.workspaceId === "string") {
         return Response.json({ path: ctx.workspaceRegistry.get(args.workspaceId)?.path ?? null });
       }

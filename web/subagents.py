@@ -45,11 +45,15 @@ def subagent_router(manager, auth_dep):
         response_model=DshSessionsResponse,
         response_model_exclude_unset=True,
     )
-    async def coding_sessions():
+    async def coding_sessions(include_archived: bool = Query(default=False)):
         if manager is None or not manager.coding_available:
             raise HTTPException(404, "DSH 未启用")
         try:
-            return {"sessions": (await manager.coding_sessions())[:100]}
+            try:
+                rows = await manager.coding_sessions(include_archived=include_archived)
+            except TypeError:
+                rows = await manager.coding_sessions()
+            return {"sessions": rows[:100]}
         except RuntimeError:
             raise HTTPException(503, "DSH 会话暂不可用") from None
 

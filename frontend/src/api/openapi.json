@@ -845,6 +845,18 @@
       "get": {
         "summary": "Coding Sessions",
         "operationId": "coding_sessions_api_subagents_dsh_sessions_get",
+        "parameters": [
+          {
+            "name": "include_archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Archived"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -852,6 +864,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DshSessionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Bot,
@@ -8,12 +8,15 @@ import {
   ExternalLink,
   Link2,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import { apiFetch } from "../../api/client";
 import { wsClient, type WsSubagentUpdatedData } from "../../api/ws";
 import { Badge, type BadgeVariant } from "../../components/ui/Badge";
 import { Button, cn } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
+import { Input } from "../../components/ui/Input";
+import { Switch } from "../../components/ui/Switch";
 import { toast } from "../../components/ui/Toast";
 import { useIsCompactLayout } from "../workbench/panels";
 import { openDshWorkspace } from "./dsh";
@@ -58,7 +61,33 @@ interface DshSession {
   cwd?: string;
   workspace?: string;
   status?: string;
-  updated_at?: number | string;
+  running?: boolean;
+  archived?: boolean;
+  pinned?: boolean;
+  updated_at?: number | string | null;
+}
+
+function formatDshTime(ts?: number | string | null): string {
+  if (ts == null || ts === "") return "";
+  const num = typeof ts === "number" ? ts : Number(ts);
+  if (Number.isFinite(num) && num > 0) {
+    // DSH updatedAt 为毫秒时间戳；兼容秒级时间戳
+    const ms = num > 1e12 ? num : num * 1000;
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) {
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${month}-${day} ${hh}:${mm}`;
+    }
+  }
+  return typeof ts === "string" ? ts : "";
+}
+
+function shortSessionId(sid: string): string {
+  if (sid.length <= 16) return sid;
+  return `${sid.slice(0, 12)}…${sid.slice(-4)}`;
 }
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
@@ -105,6 +134,8 @@ export function SubagentsPanel() {
 
   const [dshOpen, setDshOpen] = useState(false);
   const [dshSessions, setDshSessions] = useState<DshSession[]>([]);
+  const [dshIncludeArchived, setDshIncludeArchived] = useState(false);
+  const [dshSearch, setDshSearch] = useState("");
   const [loadingDsh, setLoadingDsh] = useState(false);
   const [attachingId, setAttachingId] = useState<string | null>(null);
 
@@ -190,18 +221,41 @@ export function SubagentsPanel() {
     void openDshWorkspace();
   };
 
-  const handleLoadDshSessions = async () => {
-    setDshOpen(true);
+  const fetchDshSessions = useCallback(async (includeArchived: boolean) => {
     setLoadingDsh(true);
     try {
-      const res = await apiFetch<{ sessions: DshSession[] }>("/api/subagents/dsh/sessions");
+      const qs = includeArchived ? "?include_archived=true" : "";
+      const res = await apiFetch<{ sessions: DshSession[] }>(`/api/subagents/dsh/sessions${qs}`);
       setDshSessions(res.sessions || []);
     } catch (err) {
       toast(err instanceof Error ? err.message : "读取 DSH 会话失败", "error");
     } finally {
       setLoadingDsh(false);
     }
+  }, []);
+
+  const handleLoadDshSessions = async () => {
+    setDshOpen(true);
+    setDshSearch("");
+    await fetchDshSessions(dshIncludeArchived);
   };
+
+  const handleToggleDshArchived = (next: boolean) => {
+    setDshIncludeArchived(next);
+    void fetchDshSessions(next);
+  };
+
+  const filteredDshSessions = useMemo(() => {
+    const q = dshSearch.trim().toLowerCase();
+    return dshSessions.filter((s) => {
+      if (!dshIncludeArchived && s.archived) return false;
+      if (!q) return true;
+      const sid = (s.session_id || s.sessionId || s.id || "").toLowerCase();
+      const title = (s.title || "").toLowerCase();
+      const ws = (s.workspace || s.cwd || "").toLowerCase();
+      return title.includes(q) || ws.includes(q) || sid.includes(q);
+    });
+  }, [dshSessions, dshIncludeArchived, dshSearch]);
 
   const handleAttachDsh = async (sessionId: string) => {
     setAttachingId(sessionId);
@@ -485,28 +539,78 @@ export function SubagentsPanel() {
         open={dshOpen}
         onOpenChange={setDshOpen}
         title="DSH 编码工作区会话"
-        description="选择历史或运行中的 DSH 会话接管至子代理任务"
-        className="w-[min(94vw,620px)]"
+        description="选择历史或运行中的 DSH 会话接管至子代理任务（默认隐藏已归档会话）"
+        className="w-[min(94vw,660px)]"
       >
-        <div className="max-h-96 space-y-2 overflow-y-auto">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-fg-faint" />
+            <Input
+              value={dshSearch}
+              onChange={(e) => setDshSearch(e.target.value)}
+              placeholder="搜索标题、工作区或会话 ID…"
+              className="h-7.5 pl-8 text-xs"
+            />
+          </div>
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-dim">
+            <Switch
+              checked={dshIncludeArchived}
+              onCheckedChange={handleToggleDshArchived}
+              aria-label="显示已归档会话"
+            />
+            <span>显示已归档</span>
+          </label>
+        </div>
+
+        <div className="max-h-96 space-y-2 overflow-y-auto pr-0.5">
           {loadingDsh ? (
             <p className="py-6 text-center text-xs text-fg-dim">正在查询 DSH 会话…</p>
-          ) : dshSessions.length === 0 ? (
-            <p className="py-6 text-center text-xs text-fg-dim">暂无可接管的 DSH 会话。</p>
+          ) : filteredDshSessions.length === 0 ? (
+            <p className="py-6 text-center text-xs text-fg-dim">
+              {dshSessions.length === 0 ? "暂无可接管的 DSH 会话。" : "没有匹配的 DSH 会话。"}
+            </p>
           ) : (
-            dshSessions.map((s) => {
+            filteredDshSessions.map((s) => {
               const sid = s.session_id || s.sessionId || s.id || "";
+              const workspaceLabel = s.workspace || s.cwd || "";
+              const timeLabel = formatDshTime(s.updated_at);
+              const hasRealTitle = Boolean(s.title && s.title.trim() && s.title.trim() !== sid);
+              const displayTitle = hasRealTitle
+                ? s.title!.trim()
+                : workspaceLabel
+                  ? `${workspaceLabel}（未命名会话）`
+                  : sid;
               return (
                 <div
                   key={sid}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-elevated/50 p-3"
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors",
+                    s.archived
+                      ? "border-border-soft bg-elevated/30 opacity-75"
+                      : "border-border bg-elevated/50",
+                  )}
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-fg">
-                      {s.title || sid}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold text-fg" title={displayTitle}>
+                        {displayTitle}
+                      </span>
+                      {s.running && <Badge variant="accent">运行中</Badge>}
+                      {s.pinned && <Badge variant="info">置顶</Badge>}
+                      {s.archived && <Badge variant="default">已归档</Badge>}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[11px] text-fg-faint">
-                      {sid} {s.cwd || s.workspace ? `· ${s.cwd || s.workspace}` : ""}
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-fg-faint">
+                      {workspaceLabel && <span className="font-medium text-fg-dim">{workspaceLabel}</span>}
+                      {timeLabel && (
+                        <>
+                          {workspaceLabel && <span>·</span>}
+                          <span>更新于 {timeLabel}</span>
+                        </>
+                      )}
+                      {(workspaceLabel || timeLabel) && <span>·</span>}
+                      <span className="font-mono" title={sid}>
+                        {shortSessionId(sid)}
+                      </span>
                     </div>
                   </div>
                   <Button
