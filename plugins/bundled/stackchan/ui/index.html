@@ -2780,7 +2780,15 @@
     }
 
     let photoRes = "vga";
+    let photoResUserPicked = false;
     let photoLoadedAt = 0;
+
+    function setPhotoResUi(res) {
+      photoRes = res === "qvga" ? "qvga" : "vga";
+      document.querySelectorAll("#photo-res-seg button").forEach((b) => {
+        b.classList.toggle("active", (b.getAttribute("data-res") || "vga") === photoRes);
+      });
+    }
 
     function renderPhoto(info) {
       if (!info || !info.data_url) return;
@@ -2811,8 +2819,8 @@
 
     document.querySelectorAll("#photo-res-seg button").forEach((btn) => {
       btn.addEventListener("click", () => {
-        photoRes = btn.getAttribute("data-res") || "vga";
-        document.querySelectorAll("#photo-res-seg button").forEach((b) => b.classList.toggle("active", b === btn));
+        photoResUserPicked = true;
+        setPhotoResUi(btn.getAttribute("data-res") || "vga");
       });
     });
 
@@ -2851,16 +2859,25 @@
 
     function renderStatus(data) {
       sim.online = Boolean(data && data.online);
+      const dev = data.primary_device || {};
+      const transport = sim.online ? (dev.transport || "wifi") : "";
       const badge = document.getElementById("online-badge");
       const text = document.getElementById("online-text");
       badge.className = "badge " + (sim.online ? "ok" : "muted");
-      text.textContent = sim.online ? `实机在线 (${data.online_count})` : "离线 · 3D 预演";
+      if (sim.online) {
+        const via = transport === "ble_relay" ? "蓝牙中转" : "Wi-Fi";
+        text.textContent = data.online_count > 1 ? `实机在线 (${data.online_count}) · ${via}` : `实机在线 · ${via}`;
+        if (!photoResUserPicked) {
+          setPhotoResUi(transport === "ble_relay" ? "qvga" : "vga");
+        }
+      } else {
+        text.textContent = "离线 · 3D 预演";
+      }
 
       renderLedScripts(data.led_scripts || []);
       renderDevices(data.devices || []);
       renderEvents(data.recent_events || []);
 
-      const dev = data.primary_device || {};
       if (sim.online && dev.telemetry) {
         applyTelemetryToSim(dev.telemetry);
       }

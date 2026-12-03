@@ -44,6 +44,7 @@ VALID_MOODS = frozenset({
 })
 VALID_HEAD_PRESETS = frozenset({"center", "nod", "shake", "tilt_head", "look_around"})
 VALID_PHOTO_RESOLUTIONS = frozenset({"qvga", "vga"})
+VALID_TRANSPORTS = frozenset({"wifi", "ble_relay"})
 MAX_PHOTO_BYTES = 512 * 1024
 MAX_PHOTO_CHUNKS = 128
 
@@ -60,6 +61,7 @@ class _LiveConnection:
         self.last_activity = self.connected_at
         self.firmware = ""
         self.board = ""
+        self.transport = "wifi"
         self.capabilities: list[str] = []
         self.telemetry: dict[str, Any] = {}
         self.pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
@@ -214,6 +216,7 @@ class StackChanService:
                 "revoked_at": row["revoked_at"],
                 "firmware": (live.firmware if live and live.firmware else str(row["firmware"] or "")),
                 "board": (live.board if live and live.board else str(row["board"] or "")),
+                "transport": (live.transport if live is not None else ""),
                 "capabilities": list(live.capabilities) if live is not None else [],
                 "telemetry": deepcopy(live.telemetry) if live is not None else {},
             })
@@ -321,6 +324,8 @@ class StackChanService:
         if msg_type == "hello":
             conn.firmware = str(msg.get("firmware") or "")[:64]
             conn.board = str(msg.get("board") or "")[:64]
+            raw_transport = str(msg.get("transport") or "wifi").strip().lower()
+            conn.transport = raw_transport if raw_transport in VALID_TRANSPORTS else "wifi"
             raw_caps = msg.get("capabilities")
             if isinstance(raw_caps, list):
                 conn.capabilities = [str(c)[:32] for c in raw_caps[:32]]
@@ -332,6 +337,7 @@ class StackChanService:
                     "online": True,
                     "firmware": conn.firmware,
                     "board": conn.board,
+                    "transport": conn.transport,
                 },
             )
             return
@@ -849,11 +855,13 @@ class StackChanService:
         if not (15 <= q_val <= 95):
             raise ValueError("quality 须在 15 ~ 95 之间")
 
+        picked = self._pick_connection(device_id)
+        photo_timeout = 25.0 if (picked is not None and picked.transport == "ble_relay") else 15.0
         res = await self.send_command(
             "take_photo",
             {"resolution": clean_res, "quality": q_val},
             device_id=device_id,
-            timeout=max(self.command_timeout, 15.0),
+            timeout=max(self.command_timeout, photo_timeout),
         )
         photo_buf = res.pop("_photo_buf", None)
         if res.get("status") != "executed":

@@ -309,9 +309,10 @@ def test_stackchan_ws_end_to_end_auth_commands_hooks_and_revocation(tmp_path):
                 ws.send_json({
                     "type": "hello",
                     "protocol": 1,
-                    "firmware": "0.1.0",
+                    "firmware": "0.2.0",
                     "board": "m5stack-cores3-stackchan",
-                    "capabilities": ["move_head", "set_expression", "led_script", "show_text"],
+                    "transport": "ble_relay",
+                    "capabilities": ["move_head", "set_expression", "led_script", "show_text", "camera"],
                 })
                 ws.send_json({"type": "ping", "ts": 12345})
                 assert ws.receive_json() == {"type": "pong", "ts": 12345}
@@ -439,6 +440,7 @@ def test_stackchan_ws_end_to_end_auth_commands_hooks_and_revocation(tmp_path):
                 # 查询状态包含遥测、事件与脚本
                 st_resp = client.get("/api/plugins/ext/stackchan/status", headers=admin_headers).json()
                 assert st_resp["online"] is True
+                assert st_resp["primary_device"]["transport"] == "ble_relay"
                 assert st_resp["primary_device"]["telemetry"]["battery_pct"] == 88
                 assert st_resp["primary_device"]["telemetry"]["power_mode"] == "active"
                 assert st_resp["primary_device"]["telemetry"]["pan"] == 25
