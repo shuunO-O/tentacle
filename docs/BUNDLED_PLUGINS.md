@@ -95,8 +95,9 @@ Tentacle 通过 WebUI 的 **插件与 MCP** 页面（`/plugins`）统一管理�
 
 ### `stackchan` — StackChan 桌面机器人（[manifest.yaml](../plugins/bundled/stackchan/manifest.yaml)）
 
-默认关闭（`enabled: false`），按需在 `/plugins` 启用后重启生效。为独立固件仓库 `D:\tentacle-stackchan`（基于 `m5stack/M5StackChan`）提供云端长期在线 WebSocket 通道（`/api/plugins/ext/stackchan/ws`）、独立设备密钥签发/吊销、6 个细粒度控制与视觉工具（`p_stackchan__move_head`、`p_stackchan__set_expression`、`p_stackchan__led`、`p_stackchan__show_text`、`p_stackchan__get_status`、`p_stackchan__take_photo`）、对话思考态自动联动及侧边栏可视化控制台面板（含 1:1 3D 实时视图与拍照预览），数据独立保存于 `TENTACLE_HOME/data/plugins/stackchan/stackchan.db`。
+默认关闭（`enabled: false`），按需在 `/plugins` 启用后重启生效。为独立固件仓库 [tentacle-stackchan](https://github.com/shuunO-O/tentacle-stackchan)（基于 `m5stack/M5StackChan`）提供云端长期在线 WebSocket 通道（`/api/plugins/ext/stackchan/ws`）、独立设备密钥签发/吊销、6 个细粒度控制与视觉工具（`p_stackchan__move_head`、`p_stackchan__set_expression`、`p_stackchan__led`、`p_stackchan__show_text`、`p_stackchan__get_status`、`p_stackchan__take_photo`）、对话思考态自动联动及侧边栏可视化控制台面板（含 1:1 3D 实时视图与拍照预览），数据独立保存于 `TENTACLE_HOME/data/plugins/stackchan/stackchan.db`。
 
+- **双模接入与链路感知**：同时支持设备 **Wi-Fi 直连** 与通过鸿蒙客户端的 **蓝牙（BLE）中转**（`hello.transport`: `wifi` / `ble_relay`）。控制台顶部状态徽章会实时区分当前链路；在 `ble_relay` 模式下，`p_stackchan__take_photo` 超时自动放宽至 25 秒，控制台拍照默认优先 `qvga`（320×240）以加快传输。
 - **安全模型**：WebSocket 入口继承 `DeviceAccessGate` 与设备 Cookie 门禁，握手强制校验插件独立签发的 `X-Tentacle-Device` 与 `X-Tentacle-Device-Secret`（服务端仅存 SHA-256 哈希，不依赖 12 小时内存 Web 登录会话，服务重启不掉线，吊销立即断开）。
 - **LED 关键帧脚本**：`p_stackchan__led` 仅开放 `create` 与 `run` 两个操作，支持 12 颗 RGB 灯珠的关键帧渐变脚本持久化与点名运行（内置保底 `off` 关灯脚本）。
 
