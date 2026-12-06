@@ -104,6 +104,10 @@ class ConfigManager:
 
         model_id = (raw.get("roles", {}).get(role) or {}).get("model", "")
         provider_id = (raw.get("models", {}).get(model_id) or {}).get("provider", "") if model_id else ""
+        api_style = m.get("api_style", "chat")
+        default_effort = "" if api_style == "chat" else "high"
+        raw_effort = m["reasoning_effort"] if "reasoning_effort" in m else default_effort
+        reasoning_effort = "" if raw_effort is None else str(raw_effort)
         return ModelConfig(
             provider_id=provider_id, model_id=model_id, role=role,
             provider_type=(raw.get('providers', {}).get(provider_id) or {}).get('type', '') if provider_id else '',
@@ -111,13 +115,13 @@ class ConfigManager:
             base_url=m.get("base_url", "https://api.openai.com/v1"),
             api_key=api_key,
             temperature=m.get("temperature"),
-            reasoning_effort=m.get("reasoning_effort", "high"),
+            reasoning_effort=reasoning_effort,
             stream=m.get("stream", True),
             max_iterations=m.get("max_iterations", 10),
             tool_names=tool_names,
             response_format=m.get("response_format"),
             user_id=m.get("user_id"),
-            api_style=m.get("api_style", "chat"),
+            api_style=api_style,
             provider=m.get("provider", "deepseek"),
             vision=bool(m.get("vision", False)),
             audio=bool(m.get("audio", False)),

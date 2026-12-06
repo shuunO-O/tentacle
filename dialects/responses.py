@@ -1,13 +1,17 @@
 """
 Responses API 方言
 
-覆盖范围：DeepSeek Responses API（当前 chat 角色在用）/ OpenAI Responses API。
+覆盖范围：DeepSeek Responses API / OpenAI Responses API / 兼容 Responses 网关。
 
 消息转换：Chat Completions 风格 full_messages -> Responses input items
 响应解析：response 对象 -> ChatCompletionMessage（复用工具执行主干）
 
 provider quirks（同一方言内的供应商差异）：
-- deepseek: 工具调用必须显式传 tool_choice="auto"，否则模型默认不调用工具（含 web_search）
+- deepseek: 工具调用必须显式传 tool_choice="auto"；不支持 reasoning.summary 与
+  encrypted_content（跨厂商回传时需清洗）；系统提示词走顶层 instructions
+- openai: 系统提示词置入 input 首条 developer 消息以命中 GPT-6.2+ Prompt Caching；
+  开启思考时请求 reasoning.summary="auto" 且跳过 temperature 避免 400；
+  user_id 映射为 prompt_cache_key + safety_identifier；支持 service_tier
 
 图片输入（cfg.vision 门控）：file_id 直接引用优先（省请求体），无 file_id 时经
 context.image_resolver 转 base64 data URL 兜底；vision=False 替换 "[图片]" 占位。
@@ -19,7 +23,16 @@ from typing import Callable
 
 from agent.protocol import Context, Event, EventType, ModelConfig
 from config.providers import compatibility
-from dialects.base import AdapterResult, DialectAdapter, NormalizedUsage
+from dialects.base import (
+    AdapterResult,
+    DialectAdapter,
+    NormalizedUsage,
+    is_deepseek_provider,
+    is_openai_provider,
+    openai_safety_identifier,
+    openai_service_tier,
+    reasoning_active,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +41,60 @@ def _output_items(items):
     def plain(item):
         return item.model_dump(mode='json', exclude_none=True) if hasattr(item, 'model_dump') else vars(item)
     return json.loads(json.dumps(items, default=plain))
+
+
+def _to_responses_text_format(fmt: dict) -> dict:
+    """
+    Chat Completions response_format -> Responses API text.format。
+
+    Chat 嵌套形态：{"type": "json_schema", "json_schema": {"name": ..., "schema": ..., "strict": ...}}
+    Responses 扁平形态：{"type": "json_schema", "name": ..., "schema": ..., "strict": ...}
+    其余形态（json_object / text / 已扁平化 json_schema）原样透传。
+    """
+    if isinstance(fmt, dict) and fmt.get("type") == "json_schema" and isinstance(fmt.get("json_schema"), dict):
+        js = fmt["json_schema"]
+        flat: dict = {"type": "json_schema"}
+        for key in ("name", "schema", "description", "strict"):
+            if key in js:
+                flat[key] = js[key]
+        return flat
+    return fmt
+
+
+def _extract_reasoning_item_text(item) -> tuple[str, str]:
+    """从 Responses reasoning item 提取 (原始思维链文本, 摘要文本)。"""
+    raw_parts = item.get("content") if isinstance(item, dict) else getattr(item, "content", None)
+    summary_parts = item.get("summary") if isinstance(item, dict) else getattr(item, "summary", None)
+
+    def _join_text(parts) -> str:
+        out: list[str] = []
+        for part in parts or []:
+            text = part.get("text") if isinstance(part, dict) else getattr(part, "text", None)
+            if isinstance(text, str) and text:
+                out.append(text)
+        return "".join(out)
+
+    return _join_text(raw_parts), _join_text(summary_parts)
+
+
+def _sanitize_replay_items(items: list, cfg: ModelConfig) -> list:
+    """
+    按目标 provider 清洗回传的 responses_output（不修改原历史）。
+
+    DeepSeek Responses API 拒绝 reasoning item 中的 summary 与 encrypted_content；
+    若某条 reasoning 仅含加密内容而无明文 content，直接省略避免 400。
+    """
+    if not is_deepseek_provider(cfg):
+        return items
+    cleaned: list = []
+    for item in items:
+        if isinstance(item, dict) and item.get("type") == "reasoning":
+            copy = {k: v for k, v in item.items() if k not in ("summary", "encrypted_content")}
+            if copy.get("content"):
+                cleaned.append(copy)
+            continue
+        cleaned.append(item)
+    return cleaned
 
 
 class ResponsesDialect(DialectAdapter):
@@ -44,9 +111,10 @@ class ResponsesDialect(DialectAdapter):
         context: Context,
         emit: Callable,
     ) -> AdapterResult:
+        openai_vendor = is_openai_provider(cfg)
         system_prompt = ""
         rest = full_messages
-        if full_messages and full_messages[0].get("role") == "system":
+        if not openai_vendor and full_messages and full_messages[0].get("role") == "system":
             system_prompt = full_messages[0].get("content") or ""
             rest = full_messages[1:]
 
@@ -70,21 +138,39 @@ class ResponsesDialect(DialectAdapter):
             if compatibility(cfg.provider).responses_auto_tool_choice:
                 # provider quirk：DeepSeek Responses API 不传 tool_choice 时模型默认不调用工具
                 create_params["tool_choice"] = "auto"
+
+        effort = (cfg.reasoning_effort or "").strip().lower()
+        if effort:
+            reasoning_cfg: dict = {"effort": effort}
+            # 仅 OpenAI 需要 summary="auto" 才能拿到思考摘要；DeepSeek 传 summary 会报 400
+            if openai_vendor and reasoning_active(effort):
+                reasoning_cfg["summary"] = "auto"
+            create_params["reasoning"] = reasoning_cfg
+
         if cfg.temperature is not None:
-            create_params["temperature"] = cfg.temperature
+            if openai_vendor and reasoning_active(effort):
+                logger.debug("[responses] OpenAI 推理模式启用，跳过 temperature 避免 400")
+            else:
+                create_params["temperature"] = cfg.temperature
         if cfg.response_format is not None:
-            # response_format={"type":"json_object"} -> text={"format":{...}}
-            create_params["text"] = {"format": cfg.response_format}
-        if cfg.reasoning_effort:
-            create_params["reasoning"] = {"effort": cfg.reasoning_effort}
-        if cfg.provider == 'openai' or cfg.provider_type == 'openai':
+            # response_format -> text={"format":{...}}（json_schema 同步扁平化）
+            create_params["text"] = {"format": _to_responses_text_format(cfg.response_format)}
+        if cfg.service_tier and openai_vendor:
+            tier = openai_service_tier(cfg.service_tier)
+            if tier:
+                create_params["service_tier"] = tier
+        if openai_vendor:
             create_params['store'] = False
             create_params['include'] = ['reasoning.encrypted_content']
 
-        # user_id 通过原生顶层 user 参数传递（KV cache 隔离）
+        # user_id：OpenAI 走新标准 prompt_cache_key + safety_identifier；其他走顶层 user
         effective_user_id = (getattr(context, "user_id", None) or cfg.user_id)
         if effective_user_id:
-            create_params["user"] = effective_user_id
+            if openai_vendor:
+                create_params["prompt_cache_key"] = effective_user_id
+                create_params["safety_identifier"] = openai_safety_identifier(effective_user_id)
+            else:
+                create_params["user"] = effective_user_id
 
         if cfg.stream:
             create_params["stream"] = True
@@ -135,7 +221,7 @@ class ResponsesDialect(DialectAdapter):
 
             elif role == "assistant":
                 if msg.get('responses_output'):
-                    items.extend(msg['responses_output'])
+                    items.extend(_sanitize_replay_items(msg['responses_output'], cfg))
                     continue
                 # 正文（若有）单独成 assistant message item
                 if isinstance(content, str) and content:
@@ -171,10 +257,14 @@ class ResponsesDialect(DialectAdapter):
                     "output": output,
                 })
 
+            elif role == "developer":
+                items.append({"role": "developer", "content": content or ""})
+
             elif role == "system":
-                # Responses API 用 instructions 承载首条 system；
-                # 历史中部的 system（少见）转为 system message item 透传
-                items.append({"role": "system", "content": content or ""})
+                # OpenAI（GPT-6.2+）将可复用系统提示词置于 input developer 消息以命中 Prompt Caching；
+                # 其他厂商保持 system message item 透传
+                mapped_role = "developer" if is_openai_provider(cfg) else "system"
+                items.append({"role": mapped_role, "content": content or ""})
 
             else:
                 logger.warning(f"[responses] 未知消息角色，已跳过: {role}")
@@ -326,8 +416,8 @@ class ResponsesDialect(DialectAdapter):
         解析非流式 response 对象，转回 ChatCompletionMessage
 
         输出 item 映射：
-        - message item 的 output_text 块      -> content
-        - reasoning item 的 reasoning_text 块 -> reasoning_content
+        - message item 的 output_text / refusal 块 -> content
+        - reasoning item 的 content（优先）或 summary -> reasoning_content
         - function_call item                  -> tool_calls
         - web_search_call item                -> web_search_calls（服务端联网搜索）
 
@@ -335,6 +425,7 @@ class ResponsesDialect(DialectAdapter):
             tuple: (message, usage, web_search_calls)
         """
         full_content = ""
+        full_refusal = ""
         full_reasoning = ""
         tool_calls_chunks: dict[int, dict] = {}
         web_search_calls: list[dict] = []
@@ -343,12 +434,17 @@ class ResponsesDialect(DialectAdapter):
             itype = getattr(item, "type", None)
             if itype == "message":
                 for part in getattr(item, "content", None) or []:
-                    if getattr(part, "type", None) == "output_text" and getattr(part, "text", None):
+                    ptype = getattr(part, "type", None)
+                    if ptype == "output_text" and getattr(part, "text", None):
                         full_content += part.text
+                    elif ptype == "refusal":
+                        ref = getattr(part, "refusal", None) or getattr(part, "text", None)
+                        if ref:
+                            full_refusal += ref
             elif itype == "reasoning":
-                for part in getattr(item, "content", None) or []:
-                    if getattr(part, "text", None):
-                        full_reasoning += part.text
+                raw_text, summary_text = _extract_reasoning_item_text(item)
+                # 优先取原始思维链（DeepSeek / vLLM），缺失时回退摘要（OpenAI / OpenRouter）
+                full_reasoning += raw_text or summary_text
             elif itype == "function_call":
                 idx = len(tool_calls_chunks)
                 tool_calls_chunks[idx] = {
@@ -361,6 +457,9 @@ class ResponsesDialect(DialectAdapter):
                 }
             elif itype == "web_search_call":
                 web_search_calls.append(self._web_search_to_dict(item))
+
+        if not full_content and full_refusal:
+            full_content = full_refusal
 
         message = self._build_message(full_content, full_reasoning, tool_calls_chunks)
         object.__setattr__(message, 'responses_output', _output_items(getattr(response, 'output', None) or []))
@@ -375,15 +474,22 @@ class ResponsesDialect(DialectAdapter):
         因此事件匹配必须用 getattr(event, "type") 字符串比较，不能用 isinstance。
 
         事件映射：
-        - response.output_text.delta      -> TEXT_DELTA
-        - response.reasoning_text.delta   -> THINKING_DELTA
-        - response.output_item.done(function_call) -> 收集工具调用
-        - response.web_search_call.*      -> WEB_SEARCH 事件 + 收集 item
-        - response.completed              -> usage
-        - response.failed                 -> 抛错（由外层 ERROR 兜底）
+        - response.output_text.delta             -> TEXT_DELTA
+        - response.refusal.delta                 -> 收集 refusal（无正文时兜底）
+        - response.reasoning_text.delta          -> THINKING_DELTA（优先原始思维链）
+        - response.reasoning_summary_text.delta  -> THINKING_DELTA（无原始思维链时）
+        - response.output_item.done              -> 收集工具调用/搜索；无 delta 思考项兜底提取
+        - response.web_search_call.*             -> WEB_SEARCH 事件 + 收集 item
+        - response.completed / incomplete        -> usage + output
+        - response.failed / error                -> 抛错（由外层 ERROR 兜底）
         """
         full_content = ""
+        full_refusal = ""
         full_reasoning = ""
+        saw_raw_reasoning = False
+        raw_reasoning_items: set[str] = set()
+        emitted_reasoning_items: set[str] = set()
+        emitted_any_reasoning = False
         tool_calls_chunks: dict[int, dict] = {}
         web_search_calls: list[dict] = []
         usage = None
@@ -403,8 +509,34 @@ class ResponsesDialect(DialectAdapter):
                     context=context,
                 ))
 
-            elif etype in ("response.reasoning_text.delta", "response.reasoning_summary_text.delta"):
+            elif etype == "response.refusal.delta":
                 delta = getattr(event, "delta", None) or ""
+                full_refusal += delta
+
+            elif etype == "response.reasoning_text.delta":
+                delta = getattr(event, "delta", None) or ""
+                saw_raw_reasoning = True
+                item_id = getattr(event, "item_id", None)
+                if item_id:
+                    raw_reasoning_items.add(item_id)
+                    emitted_reasoning_items.add(item_id)
+                emitted_any_reasoning = True
+                full_reasoning += delta
+                await emit(Event(
+                    type=EventType.THINKING_DELTA,
+                    data={"content": delta},
+                    context=context,
+                ))
+
+            elif etype == "response.reasoning_summary_text.delta":
+                item_id = getattr(event, "item_id", None)
+                # 避免同一条 reasoning 同时推送原始思维链与摘要时重复拼接
+                if (item_id and item_id in raw_reasoning_items) or (not item_id and saw_raw_reasoning):
+                    continue
+                delta = getattr(event, "delta", None) or ""
+                if item_id:
+                    emitted_reasoning_items.add(item_id)
+                emitted_any_reasoning = True
                 full_reasoning += delta
                 await emit(Event(
                     type=EventType.THINKING_DELTA,
@@ -416,7 +548,8 @@ class ResponsesDialect(DialectAdapter):
                 item = getattr(event, "item", None)
                 if item is not None:
                     output_items.append(item)
-                if getattr(item, "type", None) == "function_call":
+                itype = getattr(item, "type", None)
+                if itype == "function_call":
                     idx = len(tool_calls_chunks)
                     tool_calls_chunks[idx] = {
                         "id": getattr(item, "call_id", "") or "",
@@ -426,7 +559,24 @@ class ResponsesDialect(DialectAdapter):
                             "arguments": getattr(item, "arguments", "{}") or "{}",
                         },
                     }
-                elif getattr(item, "type", None) == "web_search_call":
+                elif itype == "reasoning":
+                    # 兼容跳过 delta 直接在 output_item.done 返回完整思考项的网关
+                    item_id = getattr(item, "id", None)
+                    already = (item_id in emitted_reasoning_items) if item_id else emitted_any_reasoning
+                    if not already:
+                        raw_text, summary_text = _extract_reasoning_item_text(item)
+                        fallback = raw_text or summary_text
+                        if fallback:
+                            if item_id:
+                                emitted_reasoning_items.add(item_id)
+                            emitted_any_reasoning = True
+                            full_reasoning += fallback
+                            await emit(Event(
+                                type=EventType.THINKING_DELTA,
+                                data={"content": fallback},
+                                context=context,
+                            ))
+                elif itype == "web_search_call":
                     ws = self._web_search_to_dict(item)
                     web_search_calls.append(ws)
                     # output_item.done 携带完整 action（queries/url），派发最终状态
@@ -461,6 +611,8 @@ class ResponsesDialect(DialectAdapter):
             elif etype == "response.incomplete":
                 resp = getattr(event, "response", None)
                 usage = self._convert_usage(getattr(resp, "usage", None))
+                if getattr(resp, "output", None) is not None:
+                    completed_output = resp.output
                 reason = getattr(getattr(resp, "incomplete_details", None), "reason", None)
                 logger.warning(f"[responses] 流式响应不完整: {reason}")
 
@@ -468,6 +620,21 @@ class ResponsesDialect(DialectAdapter):
                 resp = getattr(event, "response", None)
                 err = getattr(resp, "error", None)
                 raise RuntimeError(f"Responses API 流式失败: {getattr(err, 'message', '') or err}")
+
+            elif etype == "error":
+                msg = getattr(event, "message", None)
+                if not msg:
+                    err = getattr(event, "error", None)
+                    msg = getattr(err, "message", None) or err
+                raise RuntimeError(f"Responses API 流式错误: {msg or event}")
+
+        if not full_content and full_refusal:
+            full_content = full_refusal
+            await emit(Event(
+                type=EventType.TEXT_DELTA,
+                data={"content": full_refusal},
+                context=context,
+            ))
 
         message = self._build_message(full_content, full_reasoning, tool_calls_chunks)
         raw = _output_items(completed_output if completed_output is not None else output_items)

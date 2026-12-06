@@ -15,11 +15,13 @@ DialectAdapter 子类负责「内部规范格式 <-> 各家 API 方言」的双�
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable
 
 from agent.protocol import Context, ModelConfig
+from config.providers import compatibility
 
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessage
@@ -204,6 +206,40 @@ class DialectAdapter:
 # ==================== 模块级公共 helper ====================
 
 
+def is_openai_provider(cfg: ModelConfig) -> bool:
+    """判断是否为 OpenAI 官方连接（含 provider_type='openai'）。"""
+    return cfg.provider == "openai" or cfg.provider_type == "openai"
+
+
+def is_deepseek_provider(cfg: ModelConfig) -> bool:
+    """判断是否为 DeepSeek 连接。"""
+    return compatibility(cfg.provider).compatibility == "deepseek" or cfg.provider_type == "deepseek"
+
+
+def is_openrouter_provider(cfg: ModelConfig) -> bool:
+    """判断是否为 OpenRouter 连接。"""
+    return cfg.provider == "openrouter" or cfg.provider_type == "openrouter"
+
+
+def reasoning_active(effort: str | None) -> bool:
+    """思考强度是否处于启用状态（非空且不为 none）。"""
+    return bool(effort) and str(effort).strip().lower() != "none"
+
+
+def openai_service_tier(tier: str | None) -> str | None:
+    """将统一消费层级映射为 OpenAI API 枚举值（standard -> default）。"""
+    if not tier:
+        return None
+    return "default" if tier == "standard" else tier
+
+
+def openai_safety_identifier(user_id: str) -> str:
+    """OpenAI safety_identifier 上限 64 字符；超长时做稳定哈希。"""
+    if len(user_id) <= 64:
+        return user_id
+    return hashlib.sha256(user_id.encode("utf-8")).hexdigest()
+
+
 def message_to_dict(message: CanonicalMessage | ChatCompletionMessage) -> dict:
     """
     将 ChatCompletionMessage 转为 dict（追加进 full_messages）。
@@ -215,6 +251,9 @@ def message_to_dict(message: CanonicalMessage | ChatCompletionMessage) -> dict:
     reasoning = getattr(message, "reasoning_content", None)
     if reasoning is not None:
         d["reasoning_content"] = reasoning
+    reasoning_details = getattr(message, "reasoning_details", None)
+    if reasoning_details is not None:
+        d["reasoning_details"] = reasoning_details
     steps = getattr(message, "gemini_steps", None)
     if steps is not None:
         d["gemini_steps"] = steps
