@@ -644,7 +644,7 @@ class AgentSession:
                     context.interrupt_event = self._heartbeat_interrupt
                     if getattr(self, "_pending_user_rounds", 0):
                         self._heartbeat_interrupt.set()
-                visible = VisibleMessages(self.platform)
+                visible = VisibleMessages(self.platform, include_tools=True)
                 self._visible_messages = visible
                 async def checkpoint(messages):
                     # 整批工具完成后、下一次 API 请求前持久化完整上下文，不重复归档。
@@ -675,8 +675,13 @@ class AgentSession:
                     result.full_messages.append({
                         "role": "user", "content": f"{self._format_timestamp()}[system] {note}",
                     })
-                    if visible.messages:
-                        visible.messages[-1]["interrupted"] = True
+                    for msg in reversed(visible.messages):
+                        if msg.get("role") == "assistant":
+                            msg["interrupted"] = True
+                            break
+                    else:
+                        if visible.messages:
+                            visible.messages[-1]["interrupted"] = True
                 if getattr(result, "stop_reason", None) == "yielded":
                     # 工具批次已经闭合；以宿主消息说明让路，不伪造 assistant 回复。
                     result.full_messages.append({

@@ -213,6 +213,7 @@ class ChatMessageDto(FlexibleModel):
     segments: list[str] | None = None
     images: list[dict[str, Any]] | None = None
     interrupted: bool | None = None
+    tool_call: dict[str, Any] | None = None
 
 
 class ChatHistoryResponse(FlexibleModel):

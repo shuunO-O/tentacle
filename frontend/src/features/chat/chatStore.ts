@@ -13,9 +13,18 @@ export interface AttachmentInfo {
   mime?: string | null;
 }
 
+export interface ArchivedToolCall {
+  name: string;
+  arguments?: string;
+  result?: string | null;
+  tool_call_id?: string | null;
+  is_web_search?: boolean;
+  search_id?: string | null;
+}
+
 export interface ArchivedChatMessage {
   id: string | number;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "tool";
   content: string;
   segments?: string[];
   platform?: string;
@@ -24,6 +33,7 @@ export interface ArchivedChatMessage {
   images?: AttachmentInfo[];
   interrupted?: boolean;
   usage?: UsageCounters;
+  tool_call?: ArchivedToolCall | null;
 }
 
 export interface ToolCallEntry {

@@ -4,8 +4,8 @@
 将用户与 Agent 的原始交互记录持久化到 SQLite，为 session 管理、压缩摘要提供数据支持。
 
 设计原则：
-1. 只记录 role 为 'user' 或 'assistant' 的实际对话内容。
-2. 不记录 system、tool、tool_calls 消息；心跳 user 消息由 AgentSession 显式归档。
+1. 记录 role 为 'user'、'assistant' 或 'tool' 的交互与工具调用记录。
+2. 不记录 system 提示词；心跳 user 消息由 AgentSession 显式归档。
 3. 归档及关键状态写入失败向调用方报告，避免把失败当作保存成功。
 4. session_id 随 session 系统接入后真实写入。
 """
@@ -144,8 +144,8 @@ class ChronicleManager:
         批量写入原始对话消息
 
         会自动过滤：
-        - role 不是 'user' 或 'assistant' 的消息
-        - content 不是非空字符串的消息（数组 content 会提取文本部分）
+        - role 不是 'user'、'assistant' 或 'tool' 的消息
+        - content 不是非空字符串的消息（数组 content 会提取文本部分；tool 消息支持从 tool_call 字典序列化）
 
         Args:
             session_id: 会话标识
@@ -162,8 +162,11 @@ class ChronicleManager:
             content = msg.get("content")
             platform = msg.get("platform") or default_platform
 
-            if role not in ("user", "assistant"):
+            if role not in ("user", "assistant", "tool"):
                 continue
+
+            if role == "tool" and content is None and isinstance(msg.get("tool_call"), dict):
+                content = json.dumps(msg["tool_call"], ensure_ascii=False)
 
             # 多模态 content（数组）提取文本部分归档
             if isinstance(content, list):
@@ -234,7 +237,7 @@ class ChronicleManager:
         if limit <= 0:
             return []
         try:
-            where = "role IN ('user', 'assistant')"
+            where = "role IN ('user', 'assistant')" if conversation_only else "role IN ('user', 'assistant', 'tool')"
             params = []
             if session_id:
                 where += " AND session_id = ?"
@@ -275,15 +278,20 @@ class ChronicleManager:
                         """,
                         (*params, limit, *params),
                     ).fetchall()
-            return [
-                {
+            result = []
+            for row in rows:
+                item = {
                     "id": row[0], "role": row[1], "content": row[2], "platform": row[3],
                     "created_time": row[4], "images": self._parse_images(row[5]), "round_id": row[6],
                     **({'delivery': json.loads(row[7])} if row[7] else {}),
                     **({"interrupted": True} if row[8] else {}),
                 }
-                for row in rows
-            ]
+                if row[1] == "tool":
+                    parsed_tool = self._parse_tool_call(row[2])
+                    if parsed_tool is not None:
+                        item["tool_call"] = parsed_tool
+                result.append(item)
+            return result
         except Exception as e:
             logger.error(f"查询最近对话失败: {e}", exc_info=True)
             if strict:
@@ -300,6 +308,19 @@ class ChronicleManager:
             return parsed if isinstance(parsed, list) else None
         except (json.JSONDecodeError, TypeError):
             return None
+
+    @staticmethod
+    def _parse_tool_call(content_json) -> dict | None:
+        """解析归档的 tool 消息内容 JSON，损坏或非对象时返回 None。"""
+        if not content_json or not isinstance(content_json, str):
+            return None
+        try:
+            parsed = json.loads(content_json)
+        except (json.JSONDecodeError, TypeError):
+            return None
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("name"), str) or not parsed["name"]:
+            return None
+        return parsed
 
     def get_summaries(self, start_time: float, end_time: float, *, strict: bool = False) -> list[dict]:
         """

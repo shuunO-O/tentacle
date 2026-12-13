@@ -146,3 +146,135 @@ async def test_stream_error_retains_only_displayed_text_and_does_not_leak_pendin
     visible.consume(event("ERROR", error="synthetic failure"))
     visible.consume(event("TOOL_RESULT", name="send_message", tool_call_id="missing", result='{"status":"sent"}'))
     assert visible.messages == [{"role": "assistant", "platform": "web", "content": "partial text"}]
+
+
+async def test_tool_calls_archived_in_order_with_truncation_and_scoped_queries(tmp_path, monkeypatch):
+    from agent.visible import MAX_TOOL_FIELD_BYTES, truncate_tool_text
+
+    chronicle = ChronicleManager(str(tmp_path / "chronicle.db"))
+    settings = WebSettings(str(tmp_path / "settings.json"))
+    active = SimpleNamespace(session_id="synthetic", start_time=1, history=[])
+    agent = AgentSession.__new__(AgentSession)
+    agent._lock = asyncio.Lock()
+    agent.platform, agent._system_prompt = "web", "synthetic"
+    agent.chronicle = chronicle
+    agent.session_manager = SimpleNamespace(
+        maybe_compress_daily=AsyncMock(), get_or_create_active_session=lambda: active,
+        record_input_time=Mock(), context_tokens=0, save_session=Mock(),
+    )
+    agent._save_rollback_state = Mock()
+    payloads = []
+
+    async def broadcast(payload):
+        payloads.append(payload)
+
+    adapter = WebAdapter(agent, SimpleNamespace(broadcast=broadcast), settings=settings)
+    agent.callback = adapter._callback
+
+    oversized_result = "中" * (MAX_TOOL_FIELD_BYTES // 2)
+    assert len(oversized_result.encode("utf-8")) > MAX_TOOL_FIELD_BYTES
+    truncated = truncate_tool_text(oversized_result)
+    assert "已截断" in truncated
+    assert truncate_tool_text("short") == "short"
+
+    async def run(messages, context):
+        await agent._loop.callback(event("TEXT", content="开始检查"))
+        await agent._loop.callback(event(
+            "TOOL_CALL_START",
+            name="read_file",
+            tool_call_id="call-1",
+            arguments='{"path":"demo.py"}',
+        ))
+        await agent._loop.callback(event(
+            "TOOL_RESULT",
+            name="read_file",
+            tool_call_id="call-1",
+            result=oversized_result,
+        ))
+        await agent._loop.callback(event("WEB_SEARCH", id="ws-1", query="tentacle docs", status="searching"))
+        await agent._loop.callback(event("WEB_SEARCH", id="ws-1", query="tentacle docs", status="completed"))
+        await agent._loop.callback(event(
+            "TOOL_CALL_START",
+            name="send_message",
+            tool_call_id="send-1",
+            arguments=json.dumps({"platform": "qq", "text": "同步到 QQ"}),
+        ))
+        await agent._loop.callback(event(
+            "TOOL_RESULT",
+            name="send_message",
+            tool_call_id="send-1",
+            result=json.dumps({"status": "sent"}),
+        ))
+        await agent._loop.callback(event("TEXT", content="检查完成"))
+        await agent._loop.callback(event("FINAL_ANSWER", content="检查完成"))
+        return LoopResult([*messages, {"role": "assistant", "content": "检查完成"}], "检查完成", {})
+
+    agent._loop = SimpleNamespace(run=run, callback=agent._on_event)
+    monkeypatch.setattr("agent.session.FileManager", lambda: SimpleNamespace(configured=False))
+    await agent.run_round("帮我看看", "web")
+
+    # WebAdapter 实时通道仍正常派发 tool_call / tool_result / web_search，不把工具当消息气泡广播。
+    assert any(p["type"] == "tool_call" and p["data"]["name"] == "read_file" for p in payloads)
+    assert any(p["type"] == "tool_result" and p["data"]["name"] == "read_file" for p in payloads)
+    assert any(p["type"] == "web_search" and p["data"]["status"] == "completed" for p in payloads)
+
+    saved = chronicle.get_recent_rounds(limit=1)
+    assert [m["role"] for m in saved] == ["user", "assistant", "tool", "tool", "assistant", "assistant"]
+    assert len({m["round_id"] for m in saved}) == 1
+    assert all(isinstance(m["content"], str) for m in saved)
+
+    read_tool = saved[2]["tool_call"]
+    assert read_tool["name"] == "read_file"
+    assert read_tool["arguments"] == '{"path":"demo.py"}'
+    assert "已截断" in read_tool["result"]
+    assert read_tool["tool_call_id"] == "call-1"
+
+    ws_tool = saved[3]["tool_call"]
+    assert ws_tool["name"] == "联网搜索"
+    assert ws_tool["arguments"] == "tentacle docs"
+    assert ws_tool["result"] == "搜索完成"
+    assert ws_tool["is_web_search"] is True
+
+    # conversation_only=True（新 session 注入）与压缩查询不包含 tool 行。
+    conv_only = chronicle.get_recent_rounds(limit=1, conversation_only=True)
+    assert all(m["role"] in ("user", "assistant") for m in conv_only)
+    by_id = chronicle.get_messages_by_id_range(saved[0]["id"], saved[-1]["id"])
+    assert all(m["role"] in ("user", "assistant") for m in by_id)
+    by_time = chronicle.get_messages_by_time_range(0, saved[-1]["created_time"] + 10)
+    assert all(m["role"] in ("user", "assistant") for m in by_time)
+
+    # /api/chat/history 返回 tool 记录且按 round_id 分页计数。
+    app = create_app(None, adapter, agent, None, None, chronicle, settings, None)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="https://synthetic") as client:
+        history = (await client.get("/api/chat/history?limit=1")).json()
+    assert history["has_more"] is False
+    assert [m["role"] for m in history["messages"]] == ["user", "assistant", "tool", "tool", "assistant", "assistant"]
+    assert history["messages"][2]["tool_call"]["name"] == "read_file"
+    assert "segments" not in history["messages"][2]
+
+    # 回退整轮时连同 tool 记录一并删除。
+    deleted = chronicle.rollback_round(saved[0]["round_id"], "synthetic", "synthetic", 1.0)
+    assert deleted == len(saved)
+    assert chronicle.get_recent_rounds(limit=1) == []
+
+
+def test_unfinished_tool_call_preserved_and_marked_on_tool_only_cancel(tmp_path):
+    from agent.visible import VisibleMessages
+
+    visible = VisibleMessages("web", include_tools=True)
+    visible.consume(event("TOOL_CALL_START", name="run_cmd", tool_call_id="c1", arguments='{"cmd":"sleep 9"}'))
+    visible.consume(event("ERROR", error="interrupted"))
+    assert len(visible.messages) == 1
+    assert visible.messages[0]["role"] == "tool"
+    payload = json.loads(visible.messages[0]["content"])
+    assert payload == {"name": "run_cmd", "arguments": '{"cmd":"sleep 9"}', "result": None, "tool_call_id": "c1"}
+
+    chronicle = ChronicleManager(str(tmp_path / "chronicle.db"))
+    chronicle.append_messages("s1", [
+        {"role": "user", "content": "run it", "platform": "web"},
+        {**visible.messages[0], "interrupted": True},
+    ], round_id="r-cancel")
+    saved = chronicle.get_recent_rounds(limit=1)
+    assert [m["role"] for m in saved] == ["user", "tool"]
+    assert saved[1]["interrupted"] is True
+    assert saved[1]["tool_call"]["result"] is None

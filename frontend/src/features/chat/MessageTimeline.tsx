@@ -66,6 +66,29 @@ function stripFilePlaceholders(text: string, images?: AttachmentInfo[]): string 
   return visible.trim();
 }
 
+function archivedMessageToToolEntry(msg: ArchivedChatMessage): ToolCallEntry | null {
+  let payload = msg.tool_call ?? null;
+  if (!payload && msg.content) {
+    try {
+      const parsed = JSON.parse(msg.content) as ArchivedChatMessage["tool_call"];
+      if (parsed && typeof parsed === "object" && typeof parsed.name === "string") {
+        payload = parsed;
+      }
+    } catch {
+      return null;
+    }
+  }
+  if (!payload || !payload.name) return null;
+  return {
+    id: `arch-tool-${msg.id}`,
+    name: payload.name,
+    arguments: payload.arguments ?? "",
+    result: payload.result ?? null,
+    isWebSearch: Boolean(payload.is_web_search),
+    searchId: payload.search_id || undefined,
+  };
+}
+
 function CopyIconButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -364,7 +387,21 @@ type TimelineRow =
   | { key: string; kind: "date"; label: string }
   | { key: string; kind: "archived_user"; message: ArchivedChatMessage }
   | { key: string; kind: "archived_system"; message: ArchivedChatMessage }
-  | { key: string; kind: "archived_assistant"; message: ArchivedChatMessage }
+  | {
+      key: string;
+      kind: "archived_assistant";
+      message: ArchivedChatMessage;
+      tools?: ToolCallEntry[];
+      interrupted?: boolean;
+    }
+  | {
+      key: string;
+      kind: "archived_tools";
+      tools: ToolCallEntry[];
+      time: number;
+      roundId?: string | null;
+      interrupted?: boolean;
+    }
   | { key: string; kind: "live_user"; entry: LiveUserEntry }
   | { key: string; kind: "live_system"; entry: LiveSystemEntry }
   | { key: string; kind: "live_error"; entry: LiveErrorEntry }
@@ -406,18 +443,78 @@ export function MessageTimeline({ onFillPrompt, onOpenImage }: MessageTimelinePr
       }
     };
 
+    let pendingTools: ToolCallEntry[] = [];
+    let pendingToolsRoundId: string | null = null;
+    let pendingToolsTime = 0;
+    let pendingToolsFirstId: string | number = "";
+    let pendingToolsInterrupted = false;
+
+    const flushPendingTools = () => {
+      if (!pendingTools.length) return;
+      maybePushDate(pendingToolsTime, String(pendingToolsFirstId));
+      out.push({
+        key: `arch-tools-${pendingToolsFirstId}`,
+        kind: "archived_tools",
+        tools: pendingTools,
+        time: pendingToolsTime,
+        roundId: pendingToolsRoundId,
+        interrupted: pendingToolsInterrupted || undefined,
+      });
+      pendingTools = [];
+      pendingToolsRoundId = null;
+      pendingToolsTime = 0;
+      pendingToolsFirstId = "";
+      pendingToolsInterrupted = false;
+    };
+
     for (const msg of archivedMessages) {
-      maybePushDate(msg.created_time, String(msg.id));
+      const msgRoundId = msg.round_id ?? null;
+      if (msg.role === "tool") {
+        const toolEntry = archivedMessageToToolEntry(msg);
+        if (!toolEntry) continue;
+        if (pendingTools.length && pendingToolsRoundId !== msgRoundId) {
+          flushPendingTools();
+        }
+        if (!pendingTools.length) {
+          pendingToolsRoundId = msgRoundId;
+          pendingToolsFirstId = msg.id;
+        }
+        pendingTools.push(toolEntry);
+        pendingToolsTime = msg.created_time;
+        if (msg.interrupted) pendingToolsInterrupted = true;
+        continue;
+      }
+
       if (msg.role === "user") {
+        flushPendingTools();
+        maybePushDate(msg.created_time, String(msg.id));
         if (msg.platform === "system") {
           out.push({ key: `arch-sys-${msg.id}`, kind: "archived_system", message: msg });
         } else {
           out.push({ key: `arch-usr-${msg.id}`, kind: "archived_user", message: msg });
         }
       } else if (msg.role === "assistant") {
-        out.push({ key: `arch-ast-${msg.id}`, kind: "archived_assistant", message: msg });
+        if (pendingTools.length && pendingToolsRoundId !== msgRoundId) {
+          flushPendingTools();
+        }
+        const attachedTools = pendingTools.length ? pendingTools : undefined;
+        const attachedInterrupted = pendingToolsInterrupted || undefined;
+        pendingTools = [];
+        pendingToolsRoundId = null;
+        pendingToolsTime = 0;
+        pendingToolsFirstId = "";
+        pendingToolsInterrupted = false;
+        maybePushDate(msg.created_time, String(msg.id));
+        out.push({
+          key: `arch-ast-${msg.id}`,
+          kind: "archived_assistant",
+          message: msg,
+          tools: attachedTools,
+          interrupted: attachedInterrupted,
+        });
       }
     }
+    flushPendingTools();
 
     for (const entry of liveEntries) {
       if (entry.kind === "system") {
@@ -530,8 +627,9 @@ export function MessageTimeline({ onFillPrompt, onOpenImage }: MessageTimelinePr
         return (
           <AssistantBlock
             time={m.created_time}
+            tools={row.tools}
             usage={m.usage || (m.round_id ? usageByRound[m.round_id] : undefined)}
-            interrupted={m.interrupted}
+            interrupted={Boolean(m.interrupted || row.interrupted)}
             showReasoning={Boolean(settings.show_reasoning)}
             segments={rawSegs.map((text, idx) => ({
               id: `${m.id}-seg-${idx}`,
@@ -541,6 +639,18 @@ export function MessageTimeline({ onFillPrompt, onOpenImage }: MessageTimelinePr
           />
         );
       }
+
+      case "archived_tools":
+        return (
+          <AssistantBlock
+            time={row.time}
+            tools={row.tools}
+            usage={row.roundId ? usageByRound[row.roundId] : undefined}
+            interrupted={row.interrupted}
+            showReasoning={Boolean(settings.show_reasoning)}
+            segments={[]}
+          />
+        );
 
       case "live_assistant":
         return (

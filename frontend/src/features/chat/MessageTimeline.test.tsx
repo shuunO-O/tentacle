@@ -188,4 +188,124 @@ describe("MessageTimeline", () => {
     expect(screen.queryByText("要被回退的回答")).not.toBeInTheDocument();
     expect(screen.queryByText("/rollback")).not.toBeInTheDocument();
   });
+
+  it("renders archived tool calls as collapsible blocks paired with assistant replies and standalone tool-only rounds", async () => {
+    const user = userEvent.setup();
+    useChatStore.setState({
+      archivedMessages: [
+        {
+          id: 10,
+          role: "user",
+          content: "查一下配置",
+          created_time: 1700000100,
+          round_id: "r-tools-1",
+          platform: "web",
+        },
+        {
+          id: 11,
+          role: "tool",
+          content: JSON.stringify({
+            name: "read_file",
+            arguments: '{"path":"config.yaml"}',
+            result: "ok: true",
+          }),
+          tool_call: {
+            name: "read_file",
+            arguments: '{"path":"config.yaml"}',
+            result: "ok: true",
+          },
+          created_time: 1700000101,
+          round_id: "r-tools-1",
+          platform: "web",
+        },
+        {
+          id: 12,
+          role: "tool",
+          content: JSON.stringify({
+            name: "subagent_spawn",
+            arguments: "{}",
+            result: '{"ok":true}',
+          }),
+          tool_call: {
+            name: "subagent_spawn",
+            arguments: "{}",
+            result: '{"ok":true}',
+          },
+          created_time: 1700000102,
+          round_id: "r-tools-1",
+          platform: "web",
+        },
+        {
+          id: 13,
+          role: "tool",
+          content: JSON.stringify({
+            name: "联网搜索",
+            arguments: "tentacle",
+            result: "搜索完成",
+            is_web_search: true,
+          }),
+          tool_call: {
+            name: "联网搜索",
+            arguments: "tentacle",
+            result: "搜索完成",
+            is_web_search: true,
+          },
+          created_time: 1700000103,
+          round_id: "r-tools-1",
+          platform: "web",
+        },
+        {
+          id: 14,
+          role: "assistant",
+          content: "配置已确认",
+          segments: ["配置已确认"],
+          created_time: 1700000105,
+          round_id: "r-tools-1",
+          platform: "web",
+        },
+        {
+          id: 15,
+          role: "user",
+          content: "[system] heartbeat",
+          created_time: 1700000200,
+          round_id: "r-tools-2",
+          platform: "system",
+        },
+        {
+          id: 16,
+          role: "tool",
+          content: JSON.stringify({
+            name: "get_time",
+            arguments: "{}",
+            result: "20:00",
+          }),
+          tool_call: {
+            name: "get_time",
+            arguments: "{}",
+            result: "20:00",
+          },
+          created_time: 1700000201,
+          round_id: "r-tools-2",
+          platform: "web",
+        },
+      ],
+    });
+
+    render(<MessageTimeline onFillPrompt={vi.fn()} onOpenImage={vi.fn()} />);
+
+    expect(screen.getByText("配置已确认")).toBeInTheDocument();
+    expect(screen.getByText("工具调用（2）")).toBeInTheDocument();
+    expect(screen.getByText("工具调用（1）")).toBeInTheDocument();
+
+    await user.click(screen.getByText("工具调用（2）"));
+    expect(screen.getByText("read_file")).toBeInTheDocument();
+    expect(screen.getByText('{"path":"config.yaml"}')).toBeInTheDocument();
+    expect(screen.getByText("ok: true")).toBeInTheDocument();
+    expect(screen.getByText("联网搜索")).toBeInTheDocument();
+    expect(screen.queryByText("subagent_spawn")).not.toBeInTheDocument();
+
+    await user.click(screen.getByText("工具调用（1）"));
+    expect(screen.getByText("get_time")).toBeInTheDocument();
+    expect(screen.getByText("20:00")).toBeInTheDocument();
+  });
 });
