@@ -53,20 +53,75 @@ def chat_router(ctx: AppContext, auth_dep) -> APIRouter:
     chronicle = ctx.chronicle
     settings = ctx.settings
 
-    def history_payload(limit: int) -> dict:
-        limit = max(1, min(limit, 200))
-        msgs = chronicle.get_recent_rounds("", limit + 1)
-        round_keys = list(dict.fromkeys(m["round_id"] or m["id"] for m in msgs))
-        has_more = len(round_keys) > limit
-        if has_more:
-            msgs = [m for m in msgs if (m["round_id"] or m["id"]) != round_keys[0]]
+    def _archive_sig(*, up_to_id: int | None = None) -> str | None:
+        fn = getattr(chronicle, "get_archive_fingerprint", None)
+        if not callable(fn):
+            return None
+        fp = fn(up_to_id=up_to_id)
+        if not fp:
+            return None
+        return f"v1:{1 if settings.split_messages else 0}:{fp}"
+
+    def _format_messages(msgs: list[dict]) -> list[dict]:
         out = []
         for m in msgs:
             item = dict(m)
             if m["role"] == "assistant":
                 item["segments"] = split_segments(m["content"]) if settings.split_messages else [m["content"]]
             out.append(item)
-        return {"messages": out, "has_more": has_more}
+        return out
+
+    def history_payload(
+        limit: int,
+        *,
+        after_id: int | None = None,
+        before_id: int | None = None,
+        archive_sig: str | None = None,
+    ) -> dict:
+        limit = max(1, min(limit, 200))
+        if before_id is not None and before_id > 0:
+            before_fn = getattr(chronicle, "get_rounds_before_id", None)
+            if callable(before_fn):
+                msgs = before_fn(before_id, limit + 1)
+                round_keys = list(dict.fromkeys(m["round_id"] or m["id"] for m in msgs))
+                has_more = len(round_keys) > limit
+                if has_more:
+                    msgs = [m for m in msgs if (m["round_id"] or m["id"]) != round_keys[0]]
+                payload: dict = {"messages": _format_messages(msgs), "has_more": has_more}
+                sig = _archive_sig()
+                if sig is not None:
+                    payload["archive_sig"] = sig
+                return payload
+
+        if after_id is not None and after_id > 0 and archive_sig:
+            after_fn = getattr(chronicle, "get_round_messages_after_id", None)
+            if callable(after_fn):
+                prefix_sig = _archive_sig(up_to_id=after_id)
+                if prefix_sig is not None and prefix_sig == archive_sig:
+                    delta = after_fn(after_id, max_rows=200)
+                    if delta is not None:
+                        next_sig = archive_sig if not delta else _archive_sig()
+                        payload = {
+                            "messages": _format_messages(delta),
+                            "has_more": False,
+                            "incremental": True,
+                        }
+                        if next_sig is not None:
+                            payload["archive_sig"] = next_sig
+                        return payload
+
+        msgs = chronicle.get_recent_rounds("", limit + 1)
+        round_keys = list(dict.fromkeys(m["round_id"] or m["id"] for m in msgs))
+        has_more = len(round_keys) > limit
+        if has_more:
+            msgs = [m for m in msgs if (m["round_id"] or m["id"]) != round_keys[0]]
+        payload = {"messages": _format_messages(msgs), "has_more": has_more}
+        sig = _archive_sig()
+        if sig is not None:
+            payload["archive_sig"] = sig
+        if after_id is not None:
+            payload["incremental"] = False
+        return payload
 
     @router.post(
         "/send",
@@ -195,17 +250,26 @@ def chat_router(ctx: AppContext, auth_dep) -> APIRouter:
         response_model=ChatHistoryResponse,
         response_model_exclude_unset=True,
     )
-    async def chat_history(limit: int = 50):
-        return history_payload(limit)
+    async def chat_history(
+        limit: int = 50,
+        before_id: int | None = None,
+        after_id: int | None = None,
+        archive_sig: str | None = None,
+    ):
+        return history_payload(limit, after_id=after_id, before_id=before_id, archive_sig=archive_sig)
 
     @router.get(
         "/sync",
         response_model=ChatSyncResponse,
         response_model_exclude_unset=True,
     )
-    async def chat_sync(limit: int = 50):
+    async def chat_sync(
+        limit: int = 50,
+        after_id: int | None = None,
+        archive_sig: str | None = None,
+    ):
         # 同一事件循环中同步取样，归档与在途事件之间没有 await 窗口。
-        payload = history_payload(limit)
+        payload = history_payload(limit, after_id=after_id, archive_sig=archive_sig)
         return {**payload, **ctx.web_adapter.chat_state.snapshot(agent_session.rounds_snapshot())}
 
     return router

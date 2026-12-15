@@ -278,3 +278,68 @@ def test_unfinished_tool_call_preserved_and_marked_on_tool_only_cancel(tmp_path)
     assert [m["role"] for m in saved] == ["user", "tool"]
     assert saved[1]["interrupted"] is True
     assert saved[1]["tool_call"]["result"] is None
+
+
+@pytest.mark.asyncio
+async def test_chat_history_and_sync_incremental_cursor_and_fallback(tmp_path):
+    chronicle = ChronicleManager(str(tmp_path / "chronicle.db"))
+    for idx in range(1, 4):
+        chronicle.append_messages("s1", [
+            {"role": "user", "content": f"q{idx}", "platform": "harmony"},
+            {"role": "tool", "platform": "harmony", "tool_call": {"name": "read_file", "arguments": "{}", "result": f"r{idx}"}},
+            {"role": "assistant", "content": f"a{idx}\n\np2", "platform": "harmony"},
+        ], round_id=f"round-{idx}")
+
+    agent = SimpleNamespace(rounds_snapshot=lambda: [])
+    settings = WebSettings(str(tmp_path / "settings.json"))
+    settings.update(split_messages=True)
+    adapter = WebAdapter(agent, SimpleNamespace(broadcast=AsyncMock()), settings=settings)
+    app = create_app(None, adapter, agent, None, None, chronicle, settings, None)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="https://synthetic") as client:
+        # 1. Full initial sync (limit=2) returns rounds 2 & 3, has_more=True, and archive_sig
+        initial = (await client.get("/api/chat/sync?limit=2")).json()
+        assert initial["has_more"] is True
+        assert [m["round_id"] for m in initial["messages"]] == ["round-2"] * 3 + ["round-3"] * 3
+        sig1 = initial["archive_sig"]
+        last_id1 = initial["messages"][-1]["id"]
+        first_id1 = initial["messages"][0]["id"]
+        assert sig1
+
+        # 2. No changes -> incremental=True with empty messages
+        noop = (await client.get(f"/api/chat/sync?limit=2&after_id={last_id1}&archive_sig={sig1}")).json()
+        assert noop["incremental"] is True
+        assert noop["messages"] == []
+        assert noop["archive_sig"] == sig1
+
+        # 3. Cursor pagination before_id loads ONLY round-1 without resending rounds 2 & 3
+        earlier = (await client.get(f"/api/chat/history?limit=2&before_id={first_id1}")).json()
+        assert earlier["has_more"] is False
+        assert [m["round_id"] for m in earlier["messages"]] == ["round-1"] * 3
+
+        # 4. Appending round-4 -> incremental sync returns ONLY round-4 rows
+        chronicle.append_messages("s1", [
+            {"role": "user", "content": "q4", "platform": "harmony"},
+            {"role": "assistant", "content": "a4", "platform": "harmony"},
+        ], round_id="round-4")
+        delta = (await client.get(f"/api/chat/sync?limit=2&after_id={last_id1}&archive_sig={sig1}")).json()
+        assert delta["incremental"] is True
+        assert [m["round_id"] for m in delta["messages"]] == ["round-4", "round-4"]
+        sig2 = delta["archive_sig"]
+        last_id2 = delta["messages"][-1]["id"]
+        assert sig2 != sig1
+
+        # 5. Toggling split_messages invalidates prefix signature -> falls back to full sync
+        settings.update(split_messages=False)
+        split_changed = (await client.get(f"/api/chat/sync?limit=2&after_id={last_id2}&archive_sig={sig2}")).json()
+        assert split_changed["incremental"] is False
+        assert [m["round_id"] for m in split_changed["messages"]] == ["round-3"] * 3 + ["round-4"] * 2
+        sig3 = split_changed["archive_sig"]
+        last_id3 = split_changed["messages"][-1]["id"]
+
+        # 6. Rolling back round-3 invalidates prefix signature -> falls back to full sync without ghost rows
+        chronicle.rollback_round("round-3", "s1", "s1", 1.0)
+        rolled = (await client.get(f"/api/chat/sync?limit=2&after_id={last_id3}&archive_sig={sig3}")).json()
+        assert rolled["incremental"] is False
+        assert "round-3" not in {m["round_id"] for m in rolled["messages"]}
+        assert [m["round_id"] for m in rolled["messages"]] == ["round-2"] * 3 + ["round-4"] * 2

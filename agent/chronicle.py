@@ -278,24 +278,105 @@ class ChronicleManager:
                         """,
                         (*params, limit, *params),
                     ).fetchall()
-            result = []
-            for row in rows:
-                item = {
-                    "id": row[0], "role": row[1], "content": row[2], "platform": row[3],
-                    "created_time": row[4], "images": self._parse_images(row[5]), "round_id": row[6],
-                    **({'delivery': json.loads(row[7])} if row[7] else {}),
-                    **({"interrupted": True} if row[8] else {}),
-                }
-                if row[1] == "tool":
-                    parsed_tool = self._parse_tool_call(row[2])
-                    if parsed_tool is not None:
-                        item["tool_call"] = parsed_tool
-                result.append(item)
-            return result
+            return self._format_round_rows(rows)
         except Exception as e:
             logger.error(f"查询最近对话失败: {e}", exc_info=True)
             if strict:
                 raise
+            return []
+
+    def _format_round_rows(self, rows) -> list[dict]:
+        result = []
+        for row in rows:
+            item = {
+                "id": row[0], "role": row[1], "content": row[2], "platform": row[3],
+                "created_time": row[4], "images": self._parse_images(row[5]), "round_id": row[6],
+                **({'delivery': json.loads(row[7])} if row[7] else {}),
+                **({"interrupted": True} if row[8] else {}),
+            }
+            if row[1] == "tool":
+                parsed_tool = self._parse_tool_call(row[2])
+                if parsed_tool is not None:
+                    item["tool_call"] = parsed_tool
+            result.append(item)
+        return result
+
+    def get_archive_fingerprint(self, *, up_to_id: int | None = None) -> str:
+        """计算原始消息归档状态指纹；up_to_id 仅校验前缀，便于增量同步检测删除/回滚/还原。"""
+        where = "role IN ('user', 'assistant', 'tool')"
+        params: list = []
+        if up_to_id is not None:
+            where += " AND id <= ?"
+            params.append(up_to_id)
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                row = conn.execute(
+                    f"""
+                    SELECT COUNT(*), COALESCE(MIN(id), 0), COALESCE(MAX(id), 0),
+                           COALESCE(SUM(id), 0), COALESCE(SUM(LENGTH(content)), 0),
+                           COALESCE(SUM(interrupted), 0)
+                    FROM raw_messages WHERE {where}
+                    """,
+                    tuple(params),
+                ).fetchone()
+            if not row:
+                return "0:0:0:0:0:0"
+            return ":".join(str(int(v or 0)) for v in row)
+        except Exception as e:
+            logger.error(f"计算归档指纹失败: {e}", exc_info=True)
+            return ""
+
+    def get_round_messages_after_id(self, after_id: int, *, max_rows: int = 200) -> list[dict] | None:
+        """返回 id > after_id 的新增归档消息；超过 max_rows 时返回 None 触发全量回退。"""
+        if after_id < 0 or max_rows <= 0:
+            return None
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                rows = conn.execute(
+                    """
+                    SELECT id, role, content, platform, created_time, images, round_id, delivery, interrupted
+                    FROM raw_messages
+                    WHERE role IN ('user', 'assistant', 'tool') AND id > ?
+                    ORDER BY id ASC
+                    LIMIT ?
+                    """,
+                    (after_id, max_rows + 1),
+                ).fetchall()
+            if len(rows) > max_rows:
+                return None
+            return self._format_round_rows(rows)
+        except Exception as e:
+            logger.error(f"增量查询归档消息失败: {e}", exc_info=True)
+            return None
+
+    def get_rounds_before_id(self, before_id: int, limit: int = 50) -> list[dict]:
+        """按整轮游标返回所有消息 id 均小于 before_id 的最近 N 轮消息。"""
+        if before_id <= 0 or limit <= 0:
+            return []
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                rows = conn.execute(
+                    """
+                    WITH recent AS (
+                        SELECT COALESCE(round_id, id) AS round_key
+                        FROM raw_messages
+                        WHERE role IN ('user', 'assistant', 'tool')
+                        GROUP BY COALESCE(round_id, id)
+                        HAVING MAX(id) < ?
+                        ORDER BY MIN(id) DESC
+                        LIMIT ?
+                    )
+                    SELECT id, role, content, platform, created_time, images, round_id, delivery, interrupted
+                    FROM raw_messages
+                    WHERE role IN ('user', 'assistant', 'tool')
+                      AND COALESCE(round_id, id) IN (SELECT round_key FROM recent)
+                    ORDER BY id ASC
+                    """,
+                    (before_id, limit),
+                ).fetchall()
+            return self._format_round_rows(rows)
+        except Exception as e:
+            logger.error(f"游标分页查询历史失败: {e}", exc_info=True)
             return []
 
     @staticmethod

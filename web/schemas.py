@@ -219,11 +219,15 @@ class ChatMessageDto(FlexibleModel):
 class ChatHistoryResponse(FlexibleModel):
     messages: list[dict[str, Any]]
     has_more: bool
+    archive_sig: str | None = None
+    incremental: bool | None = None
 
 
 class ChatSyncResponse(FlexibleModel):
     messages: list[dict[str, Any]]
     has_more: bool
+    archive_sig: str | None = None
+    incremental: bool | None = None
     instance_id: str
     seq: int
     rounds: list[dict[str, Any]]
